@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Voice and video call screen. The big renderer shows the other person (or my camera
+     while a video call rings); the small one is my camera once connected. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/tf_call_background"
+    tools:ignore="Overdraw"
+    tools:context=".CallActivity">
+
+    <org.webrtc.SurfaceViewRenderer
+        android:id="@+id/big_video"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/call_avatar"
+        style="@style/Talkflow.Avatar"
+        android:layout_width="148dp"
+        android:layout_height="148dp"
+        android:layout_gravity="center"
+        android:textSize="52sp"
+        tools:backgroundTint="#65AADD"
+        tools:text="AJ" />
+
+    <LinearLayout
+        android:id="@+id/call_info"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="@drawable/bg_call_scrim_top"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="40dp"
+        android:paddingBottom="24dp">
+
+        <TextView
+            android:id="@+id/call_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawablePadding="6dp"
+            android:gravity="center_vertical"
+            android:textColor="@color/tf_call_text_secondary"
+            android:textSize="13sp"
+            app:drawableStartCompat="@drawable/ic_lock"
+            app:drawableTint="@color/tf_call_text_secondary"
+            tools:text="Talkflow voice call" />
+
+        <TextView
+            android:id="@+id/call_name"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="2"
+            android:textColor="@color/white"
+            android:textSize="28sp"
+            tools:text="Alice Johnson" />
+
+        <TextView
+            android:id="@+id/call_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/tf_call_text_secondary"
+            android:textSize="16sp"
+            tools:text="Ringing…" />
+    </LinearLayout>
+
+    <org.webrtc.SurfaceViewRenderer
+        android:id="@+id/small_video"
+        android:layout_width="108dp"
+        android:layout_height="160dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="150dp"
+        android:layout_marginEnd="16dp"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/bottom_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_call_scrim_bottom"
+        android:paddingTop="24dp"
+        android:paddingBottom="36dp">
+
+        <LinearLayout
+            android:id="@+id/call_controls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/button_speaker"
+                style="@style/Talkflow.CallButton"
+                android:contentDescription="@string/call_speaker"
+                android:src="@drawable/ic_volume" />
+
+            <ImageButton
+                android:id="@+id/button_camera"
+                style="@style/Talkflow.CallButton"
+                android:contentDescription="@string/call_camera_off"
+                android:src="@drawable/ic_videocam" />
+
+            <ImageButton
+                android:id="@+id/button_switch_camera"
+                style="@style/Talkflow.CallButton"
+                android:contentDescription="@string/call_switch_camera"
+                android:src="@drawable/ic_switch_camera" />
+
+            <ImageButton
+                android:id="@+id/button_mute"
+                style="@style/Talkflow.CallButton"
+                android:contentDescription="@string/call_mute"
+                android:src="@drawable/ic_mic_off" />
+
+            <ImageButton
+                android:id="@+id/button_end"
+                style="@style/Talkflow.CallButton"
+                android:backgroundTint="@color/tf_danger"
+                android:contentDescription="@string/call_end"
+                android:src="@drawable/ic_call_end" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/incoming_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal"
+            android:paddingHorizontal="48dp"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageButton
+                    android:id="@+id/button_decline"
+                    style="@style/Talkflow.CallButton.Large"
+                    android:backgroundTint="@color/tf_danger"
+                    android:contentDescription="@string/call_decline"
+                    android:src="@drawable/ic_call_end" />
+
+                <TextView
+                    style="@style/Talkflow.CallButtonLabel"
+                    android:text="@string/call_decline" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageButton
+                    android:id="@+id/button_accept"
+                    style="@style/Talkflow.CallButton.Large"
+                    android:backgroundTint="@color/tf_call_accept"
+                    android:contentDescription="@string/call_accept"
+                    android:src="@drawable/ic_call" />
+
+                <TextView
+                    style="@style/Talkflow.CallButtonLabel"
+                    android:text="@string/call_accept" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

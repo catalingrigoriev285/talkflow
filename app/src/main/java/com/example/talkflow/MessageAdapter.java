@@ -44,6 +44,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         static final String IMAGE = "image";
         static final String VOICE = "voice";
         static final String FILE = "file";
+        static final String CALL = "call";
 
         final int type;
         String id;
@@ -65,6 +66,9 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         String replyId;
         String replySenderId;
         String replyText;
+        /** Call entries: voice or video, and how the call went ({@link CallManager}'s LOG_* values). */
+        boolean video;
+        String callStatus;
 
         Message(int type) {
             this.type = type;
@@ -91,6 +95,8 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         void onFileClick(Message message);
 
         void onVoiceClick(Message message);
+
+        void onCallClick(Message message);
     }
 
     private final List<Message> messages;
@@ -211,6 +217,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         bindImage(h, m, context);
         bindVoice(h, m);
         bindFile(h, m, context);
+        bindCall(h, m, context);
 
         if (imageOnly) {
             h.text.setVisibility(View.GONE);
@@ -255,6 +262,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         h.image.setVisibility(View.GONE);
         h.voiceRow.setVisibility(View.GONE);
         h.fileRow.setVisibility(View.GONE);
+        h.callRow.setVisibility(View.GONE);
     }
 
     /** Time over a photo gets a dark pill and white text, like WhatsApp. */
@@ -354,6 +362,53 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         });
     }
 
+    /** "Voice call · 2:31", "Missed video call · Tap to call back", "Voice call · No answer"… */
+    private void bindCall(Holder h, Message m, Context context) {
+        if (!Message.CALL.equals(m.kind)) {
+            h.callRow.setVisibility(View.GONE);
+            return;
+        }
+        h.callRow.setVisibility(View.VISIBLE);
+        boolean outgoing = myUid.equals(m.senderId);
+        String status = m.callStatus == null ? CallManager.LOG_MISSED : m.callStatus;
+        boolean answered = CallManager.LOG_ANSWERED.equals(status);
+        boolean declined = CallManager.LOG_DECLINED.equals(status);
+        boolean missedByMe = !outgoing && !answered && !declined;
+
+        h.callTitle.setText(missedByMe
+                ? (m.video ? R.string.call_log_missed_video : R.string.call_log_missed_voice)
+                : (m.video ? R.string.call_log_video : R.string.call_log_voice));
+        int detail;
+        if (answered) {
+            detail = 0;
+        } else if (declined) {
+            detail = R.string.call_log_declined;
+        } else if (!outgoing) {
+            detail = R.string.call_log_call_back;
+        } else if (CallManager.LOG_BUSY.equals(status)) {
+            detail = R.string.call_log_busy;
+        } else {
+            detail = R.string.call_log_no_answer;
+        }
+        h.callDetail.setText(detail == 0 ? CallActivity.formatElapsed(m.durationMs) : context.getString(detail));
+
+        h.callDirection.setImageResource(outgoing ? R.drawable.ic_call_made
+                : missedByMe ? R.drawable.ic_call_missed : R.drawable.ic_call_received);
+        int directionColor = answered ? R.color.tf_call_accept
+                : missedByMe ? R.color.tf_danger : R.color.tf_text_secondary;
+        ImageViewCompat.setImageTintList(h.callDirection,
+                ColorStateList.valueOf(ContextCompat.getColor(context, directionColor)));
+        h.callIcon.setImageResource(m.video ? R.drawable.ic_videocam : R.drawable.ic_call);
+        h.callIcon.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(context,
+                missedByMe ? R.color.tf_danger : R.color.tf_primary)));
+
+        h.callRow.setOnClickListener(v -> listener.onCallClick(m));
+        h.callRow.setOnLongClickListener(v -> {
+            listener.onMessageLongPress(m, h.bubble);
+            return true;
+        });
+    }
+
     @Nullable
     private static String extensionOf(@Nullable String name) {
         if (name == null) return null;
@@ -398,6 +453,11 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         final View fileRow;
         final TextView fileName;
         final TextView fileSize;
+        final View callRow;
+        final ImageView callIcon;
+        final ImageView callDirection;
+        final TextView callTitle;
+        final TextView callDetail;
 
         Holder(View v) {
             super(v);
@@ -417,6 +477,11 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
             fileRow = v.findViewById(R.id.file_row);
             fileName = v.findViewById(R.id.file_name);
             fileSize = v.findViewById(R.id.file_size);
+            callRow = v.findViewById(R.id.call_row);
+            callIcon = v.findViewById(R.id.call_icon);
+            callDirection = v.findViewById(R.id.call_direction);
+            callTitle = v.findViewById(R.id.call_title);
+            callDetail = v.findViewById(R.id.call_detail);
         }
     }
 }

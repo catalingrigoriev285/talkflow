@@ -203,6 +203,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         toolbar.setNavigationOnClickListener(v -> finish());
         if (saved) {
             toolbar.getMenu().findItem(R.id.action_call).setVisible(false);
+            toolbar.getMenu().findItem(R.id.action_video_call).setVisible(false);
             toolbar.getMenu().findItem(R.id.action_contact_info).setVisible(false);
         }
         toolbar.setOnMenuItemClickListener(item -> {
@@ -211,8 +212,10 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
                 openContactInfo();
             } else if (id == R.id.action_clear_chat) {
                 confirmClearChat(this, chatId);
-            } else {
-                showComingSoon(); // calls
+            } else if (id == R.id.action_call) {
+                CallActivity.startOutgoing(this, chatId, otherName, false);
+            } else if (id == R.id.action_video_call) {
+                CallActivity.startOutgoing(this, chatId, otherName, true);
             }
             return true;
         });
@@ -503,6 +506,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         Long size = doc.getLong("fileSize");
         m.fileSize = size == null ? 0 : size;
         m.mimeType = doc.getString("mimeType");
+        m.callStatus = doc.getString("callStatus");
+        m.video = Boolean.TRUE.equals(doc.getBoolean("video"));
         Map<String, Object> reply = (Map<String, Object>) doc.get("replyTo");
         if (reply != null && reply.get("id") != null) {
             m.replyId = String.valueOf(reply.get("id"));
@@ -691,6 +696,9 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             case Message.FILE:
                 label = "📄 " + (m.fileName == null ? getString(R.string.attach_document) : m.fileName);
                 break;
+            case Message.CALL:
+                label = getString(m.video ? R.string.preview_video_call : R.string.preview_voice_call);
+                break;
             default:
                 label = text;
         }
@@ -858,9 +866,10 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     public void onMessageLongPress(Message m, View anchor) {
         PopupMenu popup = new PopupMenu(this, anchor);
         popup.inflate(R.menu.menu_message);
-        popup.getMenu().findItem(R.id.message_reply).setVisible(!m.deleted);
+        boolean call = Message.CALL.equals(m.kind);
+        popup.getMenu().findItem(R.id.message_reply).setVisible(!m.deleted && !call);
         popup.getMenu().findItem(R.id.message_copy).setVisible(!m.deleted && m.hasText());
-        popup.getMenu().findItem(R.id.message_save).setVisible(!m.deleted && !saved);
+        popup.getMenu().findItem(R.id.message_save).setVisible(!m.deleted && !saved && !call);
         popup.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
             if (id == R.id.message_reply) {
@@ -920,7 +929,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         updates.put("deleted", true);
         updates.put("text", "");
         for (String field : new String[]{"mediaId", "replyTo", "width", "height", "durationMs",
-                "fileName", "fileSize", "mimeType"}) {
+                "fileName", "fileSize", "mimeType", "callId", "video", "callStatus"}) {
             updates.put(field, FieldValue.delete());
         }
         WriteBatch batch = db.batch();
@@ -991,6 +1000,11 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     }
 
     @Override
+    public void onCallClick(Message m) {
+        CallActivity.startOutgoing(this, chatId, otherName, m.video);
+    }
+
+    @Override
     public void onVoiceClick(Message m) {
         MediaRepository.load(this, chatId, m.mediaId, bytes -> {
             if (bytes == null) {
@@ -1023,7 +1037,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             int position = vh.getAdapterPosition();
             if (position == RecyclerView.NO_POSITION) return 0;
             Message m = messages.get(position);
-            return m.type == Message.DATE || m.deleted ? 0 : ItemTouchHelper.RIGHT;
+            return m.type == Message.DATE || m.deleted || Message.CALL.equals(m.kind) ? 0 : ItemTouchHelper.RIGHT;
         }
 
         @Override

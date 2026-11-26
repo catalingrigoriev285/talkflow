@@ -1,7 +1,21 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.google.services)
 }
+
+// Optional TURN relay for calls, kept out of git in local.properties:
+//   turn.urls=turn:example.com:3478,turns:example.com:443?transport=tcp
+//   turn.username=...
+//   turn.password=...
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun quoted(key: String): String =
+    "\"" + localProperties.getProperty(key, "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
     namespace = "com.example.talkflow"
@@ -17,6 +31,14 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "TURN_URLS", quoted("turn.urls"))
+        buildConfigField("String", "TURN_USERNAME", quoted("turn.username"))
+        buildConfigField("String", "TURN_PASSWORD", quoted("turn.password"))
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
@@ -46,6 +68,7 @@ dependencies {
     implementation(libs.lifecycle.process)
     implementation(libs.emoji2.emojipicker)
     implementation(libs.exifinterface)
+    implementation(libs.webrtc)
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)

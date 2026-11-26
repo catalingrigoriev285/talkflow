@@ -33,4 +33,12 @@
     <color name="tf_input_bar">#00000000</color>
     <color name="tf_quote_bg">#12000000</color>
     <color name="tf_input_field">#FFFFFF</color>
+
+    <!-- Call screen: dark in both themes. -->
+    <color name="tf_call_background">#0B141A</color>
+    <color name="tf_call_control">#33FFFFFF</color>
+    <color name="tf_call_control_on">#FFFFFF</color>
+    <color name="tf_call_icon_on">#111B21</color>
+    <color name="tf_call_text_secondary">#B3FFFFFF</color>
+    <color name="tf_call_accept">#1DAA61</color>
 </resources>

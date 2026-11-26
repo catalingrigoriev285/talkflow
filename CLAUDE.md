@@ -40,9 +40,9 @@ Plain Activities, no ViewModel/DI/Fragments. Each screen talks to Firebase direc
 
 - `BaseActivity` is the shared base for all screens except the splash `MainActivity`. It holds collection-name constants, the Firestore schema (documented in its class Javadoc), `requireUser()` (redirects to login if signed out), `ensureProfile()` (repairs/creates `users/{uid}`), edge-to-edge inset handling (`setupEdgeToEdge`), error-message mapping (`authErrorMessage`), and initials-avatar helpers reused by notifications.
 - `BaseActivity` also holds the shared new-chat-by-email dialog (`showNewChatDialog`), `openChat`, `inviteFriends`, `otherMember`, and an `onKeyboardInsets` hook (used for the emoji panel height).
-- Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity` → `ContactInfoActivity`; `ChatListActivity` → `ContactsActivity` (FAB and drawer); `SettingsActivity` (profile editing) → `NotificationSettingsActivity`; `ImageViewerActivity` for full-screen photos. Post-auth transitions use `openClearingTask()` to reset the back stack.
+- Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity` → `ContactInfoActivity`; `ChatActivity`/`ContactInfoActivity` → `CallActivity` (voice/video calls, see "Calls"); `ChatListActivity` → `ContactsActivity` (FAB and drawer); `SettingsActivity` (profile editing) → `NotificationSettingsActivity`; `ImageViewerActivity` for full-screen photos. Post-auth transitions use `openClearingTask()` to reset the back stack.
 - `TalkflowApp` (Application) applies night mode and starts `Presence`, `MessageNotifier`'s watcher, `MessageCheckWorker` and (if enabled) `MessageSyncService`.
-- `ChatActivity` renders through `MessageAdapter` (view types DATE/IN/OUT; one bubble layout with optional reply quote, image, voice, file and text parts from `message_content.xml`). Long-press menu: reply/copy/delete; swipe right to reply.
+- `ChatActivity` renders through `MessageAdapter` (view types DATE/IN/OUT; one bubble layout with optional reply quote, image, voice, file, call-entry and text parts from `message_content.xml`). Long-press menu: reply/copy/delete; swipe right to reply.
 - Helpers: `Presence` (online/last seen heartbeat), `AvatarLoader` (profile photos, memory + disk cache), `MediaRepository` (compress, cache, load media bytes), `VoiceRecorder`/`VoicePlayer`.
 - **Saved Messages** is a chat with yourself: chat id `uid_uid`, members `[uid, uid]` (`BaseActivity.isSavedChat`, `openSavedMessages`). It needs no special rules; `MessageSender` skips the unread counter and typing for it, and the UI shows a bookmark avatar (`AvatarLoader.bindSaved`) with no ticks. Any message can be copied there with long-press → "Save to Saved Messages".
 - `MessageSender.send` is the single write path for new messages (message + optional media doc + chat preview in one batch).
@@ -56,18 +56,24 @@ users/{uid}                    name, email (lowercase), phone, bio, photoVersion
 avatars/{uid}                  data (JPEG bytes ≤ 200 KB), updatedAt
 chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessage,
                                lastMessageAt, lastSenderId, unread {uid: count},
-                               typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts}
-chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file), text,
+                               typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts},
+                               call {id, callerId, video, startedAt}   (ring marker, only while a call is on)
+chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call), text,
                                mediaId, width, height, durationMs, fileName, fileSize, mimeType,
-                               replyTo {id, senderId, text}, deleted, deletedFor [uid]
+                               replyTo {id, senderId, text}, deleted, deletedFor [uid],
+                               callId, video, callStatus (answered|missed|declined|busy)
 chats/{chatId}/media/{id}      senderId, data (bytes ≤ 950 000), createdAt
+chats/{chatId}/calls/{id}      callerId, calleeId, video, status (ringing|accepted|declined|busy|
+                               cancelled|ended), offer, answer (SDP), ringing, cameraOff {uid: bool},
+                               createdAt, answeredAt, endedAt
+chats/{chatId}/calls/{id}/candidates/{id}   senderId, sdp, sdpMid, sdpMLineIndex, createdAt
 fcmTokens/{uid}                tokens [fcm token, ...]   (only used with the Cloud Function)
 ```
 
 Client code and `firestore.rules` depend on each other; change them together:
 - **Chat id = the two uids sorted and joined with `_`** (`BaseActivity.chatIdFor`/`membersFor`). Rules derive membership by splitting the id and require `members` to be in that sorted order.
 - Users find each other by querying `users` on the lowercase `email`; rules require every profile write to include `email == auth email (lowercased)`, which is why `ensureProfile` always re-sends it.
-- Messages: text 0–4096 chars (must be non-empty for `type == text`; media types need `mediaId`), `createdAt` must be `serverTimestamp()`. The only allowed updates are "delete for everyone" (sender sets `deleted: true` and blanks the content) and "delete for me" (a member adds their own uid to `deletedFor`).
+- Messages: text 0–4096 chars (must be non-empty for `type == text`; media types need `mediaId`, `call` entries need `callId`), `createdAt` must be `serverTimestamp()`. The only allowed updates are "delete for everyone" (sender sets `deleted: true` and blanks the content) and "delete for me" (a member adds their own uid to `deletedFor`).
 - Media bytes live in `chats/{id}/media/{mediaId}` (Firestore docs are capped at 1 MiB; the client limits uploads to 900 KB, images are re-encoded to ≤1280px JPEG, voice is AAC 24 kbps capped at 3 min). Every profile write must include the email, including presence heartbeats and avatar `photoVersion` bumps.
 - Sending (`ChatActivity.sendMessage`) is one `WriteBatch`: create the message + merge the chat doc (preview fields, `unread.{otherUid}` incremented). The chat doc is created lazily on first message. The open chat resets the reader's own `unread` counter; "read by other" ticks come from the other member's counter being 0.
 
@@ -78,6 +84,17 @@ Client code and `firestore.rules` depend on each other; change them together:
 3. "Instant notifications" (Notification settings, off by default) runs `MessageSyncService`, a `remoteMessaging` foreground service with a permanent low-priority notification that just keeps the process (and the listener) alive. `BootReceiver` restarts it after boot/update; otherwise it can only start while the app is in the foreground.
 4. `TalkflowMessagingService` still handles FCM pushes, so deploying `functions/index.js` on Blaze would add real push. Logout must go through `TalkflowMessagingService.signOut(context, ...)`: it marks the user offline, stops the service, clears notifications and removes the FCM token.
 5. Notifications are per-chat (`id = chatId.hashCode()`) and stack via `MessagingStyle`. Because Android 8+ locks sound/vibration per channel, a channel id is derived from the sound/vibrate combination and stale `messages*` channels are deleted.
+
+### Calls (WebRTC, signaling over Firestore)
+
+Voice and video calls are peer-to-peer WebRTC (`io.getstream:stream-webrtc-android`, the plain `org.webrtc` Java API). Firestore only carries the setup, so it works on Spark:
+
+- `CallManager` (process-wide static, like `VoicePlayer`) owns the single current call and its state machine (OUTGOING/INCOMING/CONNECTING/ACTIVE/RECONNECTING/ENDED); `CallSession` wraps the `PeerConnection`, mic/camera tracks and audio routing (earpiece/speaker/headset, proximity wake lock); `CallActivity` only renders and can be closed and reopened.
+- The caller writes `calls/{id}` (status `ringing` + SDP offer) and the chat's `call` ring marker in one batch, then trickles ICE candidates into `candidates`. The callee's `MessageNotifier` listener (`process(..., live = true)`) passes every chat to `CallManager.onChatSnapshot`, which rings for a marker less than 60 s old (looping ringtone + vibration in code; the `calls` channel is silent) and shows a full-screen `CallStyle` notification. Accepting writes the SDP answer and status `accepted`.
+- Either side ends a call by setting `status`; the caller gives up after 45 s. The caller always removes the marker and writes the single `type: "call"` log message via `MessageSender` (`countUnread` only for missed/busy, so missed calls notify through the normal message path and answered ones don't).
+- `CallService` is a `microphone|camera` foreground service with the ongoing `CallStyle` notification; it must be started from `CallActivity` while visible (Android 14 while-in-use rule). `CallActionReceiver` handles Decline / Hang up from notifications.
+- **Spark limitation:** a call only rings while the callee's process is alive (app open or recently used, or "Instant notifications" on). Otherwise they get the missed-call entry/notification later via `MessageCheckWorker`.
+- NAT traversal: Google STUN by default. An optional TURN relay is read at build time from `local.properties` (`turn.urls` comma-separated, `turn.username`, `turn.password`) into `BuildConfig.TURN_*`; without it some calls (e.g. both phones on strict mobile NATs) can't connect.
 
 ### Presence and typing
 

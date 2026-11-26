@@ -50,6 +50,9 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
 
     static final String TOKENS = "fcmTokens";
     private static final String CHANNEL_PREFIX = "messages";
+    private static final String CHANNEL_CALLS = "calls";
+    private static final String CHANNEL_CALL_ONGOING = "call_ongoing";
+    static final int INCOMING_CALL_ID = 2;
     private static final long SIGN_OUT_TIMEOUT_MS = 3000;
 
     @Override
@@ -87,6 +90,8 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
      */
     static void signOut(Context context, Runnable onSignedOut) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        CallManager.hangUp();
+        CallService.stop(context);
         Presence.write(false);
         MessageSyncService.stop(context);
         NotificationManagerCompat.from(context).cancelAll();
@@ -212,6 +217,139 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
             manager.createNotificationChannel(channel);
         }
         return id;
+    }
+
+    // ---- Calls ----------------------------------------------------------------------------
+
+    /**
+     * The ringing call: a full-screen call screen on the lock screen, otherwise a heads-up
+     * notification with Decline / Accept. The ringtone is played by {@link CallManager}.
+     */
+    static void showIncomingCall(Context appContext, CallManager.Call call) {
+        Context context = SettingsActivity.localized(appContext);
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return; // CallManager still rings, and the call screen opens if the app is visible
+        }
+        ensureCallChannels(context);
+        Person caller = callPerson(context, call);
+        PendingIntent show = PendingIntent.getActivity(context, 10,
+                CallActivity.intent(context, call.chatId, call.otherName, call.video, CallActivity.ACTION_SHOW),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent answer = PendingIntent.getActivity(context, 11,
+                CallActivity.intent(context, call.chatId, call.otherName, call.video, CallActivity.ACTION_ACCEPT),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent decline = PendingIntent.getBroadcast(context, 12,
+                new Intent(context, CallActionReceiver.class)
+                        .setAction(CallActionReceiver.ACTION_DECLINE)
+                        .putExtra(CallActionReceiver.EXTRA_CHAT_ID, call.chatId)
+                        .putExtra(CallActionReceiver.EXTRA_CALL_ID, call.callId),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_CALLS)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.tf_primary))
+                .setContentTitle(call.otherName)
+                .setContentText(context.getString(call.video
+                        ? R.string.incoming_video_call : R.string.incoming_voice_call))
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setSilent(true)
+                .setTimeoutAfter(75_000)
+                .setContentIntent(show);
+        // Android 14+ may deny full-screen intents; CallStyle then isn't allowed either.
+        boolean fullScreen = Build.VERSION.SDK_INT < 34
+                || context.getSystemService(NotificationManager.class).canUseFullScreenIntent();
+        if (fullScreen) {
+            builder.setFullScreenIntent(show, true)
+                    .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer));
+        } else {
+            builder.addAction(R.drawable.ic_call_end, context.getString(R.string.call_decline), decline)
+                    .addAction(R.drawable.ic_call, context.getString(R.string.call_accept), answer);
+        }
+        NotificationManagerCompat.from(context).notify(INCOMING_CALL_ID, builder.build());
+    }
+
+    static void cancelIncomingCall(Context context) {
+        NotificationManagerCompat.from(context).cancel(INCOMING_CALL_ID);
+    }
+
+    /** The notification of {@link CallService} while a call is in progress. */
+    static android.app.Notification ongoingCallNotification(Context appContext, CallManager.Call call) {
+        Context context = SettingsActivity.localized(appContext);
+        ensureCallChannels(context);
+        PendingIntent show = PendingIntent.getActivity(context, 13,
+                CallActivity.intent(context, call.chatId, call.otherName, call.video, CallActivity.ACTION_SHOW),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent hangUp = PendingIntent.getBroadcast(context, 14,
+                new Intent(context, CallActionReceiver.class).setAction(CallActionReceiver.ACTION_HANG_UP),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_CALL_ONGOING)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.tf_primary))
+                .setContentTitle(call.otherName)
+                .setContentText(call.state == CallManager.State.ACTIVE
+                        ? context.getString(call.video ? R.string.ongoing_video_call : R.string.ongoing_voice_call)
+                        : CallActivity.statusText(context, call))
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setContentIntent(show)
+                .setStyle(NotificationCompat.CallStyle.forOngoingCall(callPerson(context, call), hangUp));
+        if (call.connectedAt > 0) {
+            builder.setUsesChronometer(true).setWhen(call.connectedAt).setShowWhen(true);
+        } else {
+            builder.setShowWhen(false);
+        }
+        return builder.build();
+    }
+
+    /** Placeholder for {@link CallService} when the call ended before the service started. */
+    static android.app.Notification callEndedNotification(Context appContext) {
+        Context context = SettingsActivity.localized(appContext);
+        ensureCallChannels(context);
+        return new NotificationCompat.Builder(context, CHANNEL_CALL_ONGOING)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.tf_primary))
+                .setContentTitle(context.getString(R.string.call_ended))
+                .setSilent(true)
+                .build();
+    }
+
+    private static Person callPerson(Context context, CallManager.Call call) {
+        // CallStyle rejects a person without a name.
+        String name = call.otherName == null || call.otherName.trim().isEmpty()
+                ? context.getString(R.string.app_name) : call.otherName;
+        return new Person.Builder()
+                .setKey(call.otherUid)
+                .setName(name)
+                .setImportant(true)
+                .setIcon(IconCompat.createWithBitmap(avatarBitmap(context, name)))
+                .build();
+    }
+
+    private static void ensureCallChannels(Context context) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager.getNotificationChannel(CHANNEL_CALLS) == null) {
+            NotificationChannel channel = new NotificationChannel(CHANNEL_CALLS,
+                    context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription(context.getString(R.string.channel_calls_description));
+            channel.setSound(null, null); // CallManager plays the ringtone itself, looping
+            channel.enableVibration(false);
+            channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            manager.createNotificationChannel(channel);
+        }
+        if (manager.getNotificationChannel(CHANNEL_CALL_ONGOING) == null) {
+            NotificationChannel channel = new NotificationChannel(CHANNEL_CALL_ONGOING,
+                    context.getString(R.string.channel_call_ongoing), NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription(context.getString(R.string.channel_call_ongoing_description));
+            channel.setShowBadge(false);
+            manager.createNotificationChannel(channel);
+        }
     }
 
     /** Colored circle with initials, matching the in-app avatars. */

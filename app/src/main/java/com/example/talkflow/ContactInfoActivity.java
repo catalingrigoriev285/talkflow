@@ -60,7 +60,8 @@ public class ContactInfoActivity extends BaseActivity {
 
         bind(null);
         findViewById(R.id.action_message).setOnClickListener(v -> finish());
-        findViewById(R.id.action_call).setOnClickListener(v -> showComingSoon());
+        findViewById(R.id.action_call).setOnClickListener(v -> CallActivity.startOutgoing(this, chatId, name, false));
+        findViewById(R.id.action_video_call).setOnClickListener(v -> CallActivity.startOutgoing(this, chatId, name, true));
         findViewById(R.id.row_clear_chat).setOnClickListener(v -> ChatActivity.confirmClearChat(this, chatId));
     }
 

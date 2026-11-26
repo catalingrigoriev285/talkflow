@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Turns chat documents into notifications and "delivered" receipts. Used by the live
+ * Turns chat documents into notifications, "delivered" receipts and incoming call rings. Used by the live
  * watcher below (while the process runs), {@link MessageCheckWorker} (every 15 minutes)
  * and, indirectly, {@link MessageSyncService} (which just keeps the process and watcher alive).
  */
@@ -56,16 +56,20 @@ final class MessageNotifier {
             watcher = FirebaseFirestore.getInstance().collection(BaseActivity.CHATS)
                     .whereArrayContains("members", uid)
                     .addSnapshotListener((snapshot, e) -> {
-                        if (snapshot != null) process(app, snapshot.getDocuments(), uid);
+                        if (snapshot != null) process(app, snapshot.getDocuments(), uid, true);
                     });
         });
     }
 
-    /** Marks new messages delivered and notifies about chats with unseen messages. */
-    static void process(Context context, List<DocumentSnapshot> chats, String myUid) {
+    /**
+     * Marks new messages delivered and notifies about chats with unseen messages. With
+     * {@code live} (the listener, not the periodic worker) it also rings for incoming calls.
+     */
+    static void process(Context context, List<DocumentSnapshot> chats, String myUid, boolean live) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         boolean appVisible = appInForeground;
         for (DocumentSnapshot chat : chats) {
+            if (live) CallManager.onChatSnapshot(context, chat, myUid);
             Date last = chat.getDate("lastMessageAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
             String sender = chat.getString("lastSenderId");
             if (last == null || sender == null || sender.equals(myUid)) continue;

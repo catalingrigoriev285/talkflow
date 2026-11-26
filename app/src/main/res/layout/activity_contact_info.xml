@@ -109,6 +109,21 @@
                             style="@style/Talkflow.InfoActionLabel"
                             android:text="@string/action_call" />
                     </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/action_video_call"
+                        style="@style/Talkflow.InfoAction"
+                        android:layout_marginStart="12dp">
+
+                        <ImageView
+                            style="@style/Talkflow.InfoActionIcon"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_videocam" />
+
+                        <TextView
+                            style="@style/Talkflow.InfoActionLabel"
+                            android:text="@string/action_video" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 

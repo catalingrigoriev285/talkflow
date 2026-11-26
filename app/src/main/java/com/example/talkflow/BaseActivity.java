@@ -56,11 +56,16 @@ import java.util.Map;
  * avatars/{uid}                  data (JPEG bytes), updatedAt
  * chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessage,
  *                                lastMessageAt, lastSenderId, unread {uid: count},
- *                                typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts}
- * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file), text,
+ *                                typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts},
+ *                                call {id, callerId, video, startedAt} (while a call rings / runs)
+ * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call), text,
  *                                mediaId, width, height, durationMs, fileName, fileSize,
- *                                mimeType, replyTo {id, senderId, text}, deleted, deletedFor [uid]
+ *                                mimeType, replyTo {id, senderId, text}, deleted, deletedFor [uid],
+ *                                callId, video, callStatus
  * chats/{chatId}/media/{id}      senderId, data (bytes), createdAt
+ * chats/{chatId}/calls/{id}      callerId, calleeId, video, status, offer, answer, ringing,
+ *                                cameraOff {uid: bool}, createdAt, answeredAt, endedAt
+ * chats/{chatId}/calls/{id}/candidates/{id}  senderId, sdp, sdpMid, sdpMLineIndex, createdAt
  * </pre>
  */
 public abstract class BaseActivity extends AppCompatActivity {

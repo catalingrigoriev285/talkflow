@@ -52,7 +52,8 @@ service cloud.firestore {
       allow create: if isChatMember(chatId)
         && request.resource.data.members.size() == 2
         && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1];
-      // Members may change previews, counters, names, typing, delivered and clearedAt.
+      // Members may change previews, counters, names, typing, delivered, clearedAt and
+      // the ring marker of a call in progress (call).
       allow update: if isChatMember(chatId)
         && request.resource.data.members == resource.data.members;
       allow delete: if false;
@@ -65,7 +66,8 @@ service cloud.firestore {
             && d.createdAt == request.time
             && text is string && text.size() <= 4096
             && ((type == 'text' && text.size() > 0)
-                || (type in ['image', 'voice', 'file'] && d.mediaId is string));
+                || (type in ['image', 'voice', 'file'] && d.mediaId is string)
+                || (type == 'call' && d.callId is string));
         }
 
         allow read: if isChatMember(chatId);
@@ -76,7 +78,8 @@ service cloud.firestore {
             && request.resource.data.deleted == true
             && request.resource.data.get('text', '') == ''
             && changedOnly(['deleted', 'text', 'mediaId', 'replyTo', 'width', 'height',
-                            'durationMs', 'fileName', 'fileSize', 'mimeType']))
+                            'durationMs', 'fileName', 'fileSize', 'mimeType',
+                            'callId', 'video', 'callStatus']))
           ||
           // Delete for me: a member adds only their own uid to deletedFor.
           (changedOnly(['deletedFor'])
@@ -96,6 +99,28 @@ service cloud.firestore {
           && request.resource.data.data.size() <= 950000;
         allow delete: if isChatMember(chatId) && resource.data.senderId == request.auth.uid;
         allow update: if false;
+      }
+
+      // Call signaling for WebRTC: the offer/answer live on the call document, ICE
+      // candidates in a subcollection. Audio and video go directly between the phones.
+      match /calls/{callId} {
+        allow read: if isChatMember(chatId);
+        allow create: if isChatMember(chatId)
+          && request.resource.data.callerId == request.auth.uid
+          && request.resource.data.calleeId in chatId.split('_')
+          && request.resource.data.calleeId != request.auth.uid
+          && request.resource.data.status == 'ringing';
+        allow update: if isChatMember(chatId)
+          && request.resource.data.callerId == resource.data.callerId
+          && request.resource.data.calleeId == resource.data.calleeId;
+        allow delete: if false;
+
+        match /candidates/{candidateId} {
+          allow read: if isChatMember(chatId);
+          allow create: if isChatMember(chatId)
+            && request.resource.data.senderId == request.auth.uid;
+          allow update, delete: if false;
+        }
       }
     }
   }

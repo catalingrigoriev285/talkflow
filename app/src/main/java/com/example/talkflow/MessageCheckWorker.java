@@ -51,7 +51,7 @@ public class MessageCheckWorker extends Worker {
                     .collection(BaseActivity.CHATS)
                     .whereArrayContains("members", user.getUid())
                     .get(), 30, TimeUnit.SECONDS);
-            MessageNotifier.process(getApplicationContext(), chats.getDocuments(), user.getUid());
+            MessageNotifier.process(getApplicationContext(), chats.getDocuments(), user.getUid(), false);
             return Result.success();
         } catch (Exception e) {
             return Result.retry();

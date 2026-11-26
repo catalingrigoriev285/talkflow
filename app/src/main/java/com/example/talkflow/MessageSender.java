@@ -27,6 +27,13 @@ final class MessageSender {
     static Task<Void> send(Context context, DocumentReference chatRef, String myUid, String otherUid,
                            Map<String, Object> fields, String preview, @Nullable byte[] media,
                            @Nullable Map<String, Object> replyTo) {
+        return send(context, chatRef, myUid, otherUid, fields, preview, media, replyTo, true);
+    }
+
+    /** @param countUnread false for entries the other person needn't be notified about (answered calls). */
+    static Task<Void> send(Context context, DocumentReference chatRef, String myUid, String otherUid,
+                           Map<String, Object> fields, String preview, @Nullable byte[] media,
+                           @Nullable Map<String, Object> replyTo, boolean countUnread) {
         FirebaseFirestore db = chatRef.getFirestore();
         Map<String, Object> message = new HashMap<>(fields);
         message.put("senderId", myUid);
@@ -53,9 +60,11 @@ final class MessageSender {
         chat.put("lastMessageAt", FieldValue.serverTimestamp());
         chat.put("lastSenderId", myUid);
         if (!saved) {
-            Map<String, Object> unread = new HashMap<>();
-            unread.put(otherUid, FieldValue.increment(1));
-            chat.put("unread", unread);
+            if (countUnread) {
+                Map<String, Object> unread = new HashMap<>();
+                unread.put(otherUid, FieldValue.increment(1));
+                chat.put("unread", unread);
+            }
             Map<String, Object> typing = new HashMap<>();
             typing.put(myUid, FieldValue.delete());
             chat.put("typing", typing);
