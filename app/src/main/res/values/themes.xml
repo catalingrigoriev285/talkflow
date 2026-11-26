@@ -5,10 +5,10 @@
         <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
     </style>
 
-    <!-- Telegram-style look. Colors switch automatically via values-night/colors.xml. -->
+    <!-- WhatsApp-style look with a blue accent. Colors switch automatically via values-night/colors.xml. -->
     <style name="Theme.Talkflow" parent="Base.Theme.Talkflow">
         <item name="colorPrimary">@color/tf_primary</item>
-        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnPrimary">@color/tf_on_primary</item>
         <item name="colorAccent">@color/tf_primary</item>
         <item name="colorSecondary">@color/tf_primary</item>
         <item name="android:colorBackground">@color/tf_background</item>
@@ -20,19 +20,31 @@
         <item name="textInputStyle">@style/Widget.Talkflow.TextInput</item>
     </style>
 
-    <!-- Applied to AppBarLayouts with the blue toolbar: white title and icons. -->
-    <style name="ThemeOverlay.Talkflow.Toolbar" parent="ThemeOverlay.Material3.Dark.ActionBar">
-        <item name="colorControlNormal">@color/white</item>
+    <!-- Applied to AppBarLayouts: light bar (dark in night mode) with grey icons. -->
+    <style name="ThemeOverlay.Talkflow.Toolbar" parent="ThemeOverlay.Material3">
+        <item name="colorControlNormal">@color/tf_icon</item>
+        <item name="actionMenuTextColor">@color/tf_text_primary</item>
     </style>
 
     <style name="Widget.Talkflow.Toolbar" parent="Widget.Material3.Toolbar">
-        <item name="titleTextColor">@color/white</item>
+        <item name="titleTextColor">@color/tf_text_primary</item>
         <item name="subtitleTextColor">@color/tf_toolbar_subtitle</item>
         <item name="titleTextAppearance">@style/TextAppearance.Talkflow.ToolbarTitle</item>
     </style>
 
+    <!-- Home screen: the app name in the accent color, like WhatsApp's wordmark. -->
+    <style name="Widget.Talkflow.Toolbar.Brand">
+        <item name="titleTextColor">@color/tf_primary</item>
+        <item name="titleTextAppearance">@style/TextAppearance.Talkflow.ToolbarTitle.Brand</item>
+    </style>
+
     <style name="TextAppearance.Talkflow.ToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="TextAppearance.Talkflow.ToolbarTitle.Brand">
+        <item name="android:textSize">22sp</item>
         <item name="android:textStyle">bold</item>
     </style>
 
@@ -48,8 +60,14 @@
 
     <style name="Widget.Talkflow.Fab" parent="Widget.Material3.FloatingActionButton.Primary">
         <item name="backgroundTint">@color/tf_primary</item>
-        <item name="tint">@color/white</item>
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Talkflow.Circle</item>
+        <item name="tint">@color/tf_on_primary</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Talkflow.Fab</item>
+    </style>
+
+    <!-- WhatsApp's FAB is a rounded square rather than a circle. -->
+    <style name="ShapeAppearance.Talkflow.Fab" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
     </style>
 
     <style name="ShapeAppearance.Talkflow.Circle" parent="">
@@ -57,14 +75,14 @@
         <item name="cornerSize">50%</item>
     </style>
 
-    <!-- Settings rows: icon at 20dp, text at 72dp, like Telegram. -->
+    <!-- Settings rows: grey icon at 20dp, text beside it. -->
     <style name="Talkflow.SettingsRow" parent="">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">52dp</item>
+        <item name="android:layout_height">56dp</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>
-        <item name="android:drawablePadding">28dp</item>
+        <item name="android:drawablePadding">24dp</item>
         <item name="android:drawableTint">@color/tf_icon</item>
         <item name="android:textSize">16sp</item>
         <item name="android:textColor">@color/tf_text_primary</item>
@@ -80,9 +98,9 @@
         <item name="android:paddingEnd">20dp</item>
         <item name="android:paddingTop">16dp</item>
         <item name="android:paddingBottom">6dp</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textColor">@color/tf_primary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/tf_text_secondary</item>
     </style>
 
     <style name="Talkflow.SectionGap" parent="">
@@ -100,8 +118,8 @@
     </style>
 
     <style name="Talkflow.InputIcon" parent="">
-        <item name="android:layout_width">48dp</item>
-        <item name="android:layout_height">52dp</item>
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">48dp</item>
         <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
         <item name="tint">@color/tf_icon</item>
     </style>

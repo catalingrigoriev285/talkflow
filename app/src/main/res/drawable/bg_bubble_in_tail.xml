@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First incoming bubble of a run: square top-left corner with a tail beside it. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:left="8dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/tf_bubble_in" />
+            <corners
+                android:bottomLeftRadius="10dp"
+                android:bottomRightRadius="10dp"
+                android:topLeftRadius="0dp"
+                android:topRightRadius="10dp" />
+        </shape>
+    </item>
+    <item
+        android:width="8dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_bubble_tail_in"
+        android:gravity="top|left" />
+</layer-list>

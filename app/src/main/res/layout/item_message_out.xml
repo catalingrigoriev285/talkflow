@@ -1,39 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Outgoing message. Top padding and the bubble background (with or without a tail)
+     are set by ChatActivity depending on whether the message starts a run. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="64dp"
+    android:paddingStart="56dp"
     android:paddingTop="2dp"
-    android:paddingEnd="8dp"
-    android:paddingBottom="2dp">
+    android:paddingEnd="6dp">
 
-    <LinearLayout
+    <FrameLayout
+        android:id="@+id/bubble"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="end"
-        android:background="@drawable/bg_bubble_out"
-        android:elevation="1dp"
-        android:orientation="vertical"
-        android:paddingHorizontal="11dp"
-        android:paddingTop="7dp"
-        android:paddingBottom="5dp">
+        android:background="@drawable/bg_bubble_out_tail"
+        android:minWidth="80dp"
+        android:paddingStart="9dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="17dp"
+        android:paddingBottom="6dp">
 
         <TextView
             android:id="@+id/message_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:autoLink="web"
+            android:lineSpacingExtra="1dp"
             android:textColor="@color/tf_text_primary"
+            android:textColorLink="@color/tf_primary"
             android:textSize="16sp"
             tools:text="Almost done with the templates!" />
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginTop="1dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginBottom="-2dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -42,7 +46,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="@color/tf_bubble_out_meta"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 tools:text="12:42" />
 
             <ImageView
@@ -52,7 +56,7 @@
                 android:layout_marginStart="3dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_done_all"
-                app:tint="@color/tf_bubble_out_meta" />
+                app:tint="@color/tf_read_check" />
         </LinearLayout>
-    </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

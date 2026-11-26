@@ -29,7 +29,7 @@
         android:src="@drawable/ic_moon"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:tint="@color/white" />
+        app:tint="@color/tf_icon" />
 
     <TextView
         android:id="@+id/header_name"
@@ -37,9 +37,9 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="18dp"
         tools:text="Alex Morgan"
-        android:textColor="@color/white"
-        android:textSize="16sp"
-        android:textStyle="bold"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/tf_text_primary"
+        android:textSize="17sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/header_avatar" />
@@ -50,7 +50,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         tools:text="alex@example.com"
-        android:textColor="@color/tf_toolbar_subtitle"
+        android:textColor="@color/tf_text_secondary"
         android:textSize="14sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"

@@ -176,20 +176,26 @@ public abstract class BaseActivity extends AppCompatActivity {
         return context.getString(R.string.error_generic, e.getLocalizedMessage());
     }
 
-    /** Chat list style: "14:05" today, "Mon" this week, "12.11.26" otherwise. */
-    static String formatChatTime(@Nullable Date date) {
+    /** Chat list style: "14:05" today, "Yesterday", "Mon" this week, "12.11.26" otherwise. */
+    static String formatChatTime(Context context, @Nullable Date date) {
         if (date == null) return "";
         long millis = date.getTime();
         long age = System.currentTimeMillis() - millis;
         String pattern;
         if (DateUtils.isToday(millis)) {
             pattern = "HH:mm";
+        } else if (isYesterday(millis)) {
+            return context.getString(R.string.date_yesterday);
         } else if (age < 6 * DateUtils.DAY_IN_MILLIS) {
             pattern = "EEE";
         } else {
             pattern = "dd.MM.yy";
         }
         return new SimpleDateFormat(pattern, Locale.getDefault()).format(date);
+    }
+
+    static boolean isYesterday(long millis) {
+        return DateUtils.isToday(millis + DateUtils.DAY_IN_MILLIS);
     }
 
     /** Shows the user's initials on a circle colored consistently from their name. */

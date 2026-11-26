@@ -42,7 +42,7 @@ public class NotificationSettingsActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_notification_settings);
-        setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.scroll), false);
+        setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.scroll), true);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());

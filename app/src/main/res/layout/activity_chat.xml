@@ -37,8 +37,8 @@
                 <TextView
                     android:id="@+id/avatar"
                     style="@style/Talkflow.Avatar"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
                     android:textSize="15sp"
                     tools:backgroundTint="#65AADD"
                     tools:text="AJ" />
@@ -55,10 +55,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
                         android:singleLine="true"
-                        android:textColor="@color/white"
+                        android:textColor="@color/tf_text_primary"
                         android:textSize="17sp"
-                        android:textStyle="bold"
                         tools:text="Alice Johnson" />
 
                     <TextView
@@ -83,6 +83,8 @@
         android:paddingVertical="6dp"
         tools:listitem="@layout/item_message_in" />
 
+    <!-- WhatsApp-style input: a rounded field floating over the wallpaper, with a
+         round send / voice button beside it. setupEdgeToEdge pads this bar for the keyboard. -->
     <LinearLayout
         android:id="@+id/input_bar"
         android:layout_width="match_parent"
@@ -90,42 +92,61 @@
         android:background="@color/tf_input_bar"
         android:gravity="bottom"
         android:orientation="horizontal"
-        android:paddingHorizontal="2dp">
+        android:paddingStart="6dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="6dp">
 
-        <ImageButton
-            android:id="@+id/emoji_button"
-            style="@style/Talkflow.InputIcon"
-            android:contentDescription="@string/emoji"
-            android:src="@drawable/ic_emoji" />
-
-        <EditText
-            android:id="@+id/message_input"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@null"
-            android:hint="@string/hint_message"
-            android:importantForAutofill="no"
-            android:inputType="textCapSentences|textMultiLine"
-            android:maxLines="6"
-            android:minHeight="52dp"
-            android:paddingHorizontal="4dp"
-            android:paddingVertical="14dp"
-            android:textColor="@color/tf_text_primary"
-            android:textColorHint="@color/tf_text_secondary"
-            android:textSize="17sp" />
+            android:background="@drawable/bg_input_field"
+            android:elevation="1dp"
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:paddingHorizontal="2dp">
 
-        <ImageButton
-            android:id="@+id/attach_button"
-            style="@style/Talkflow.InputIcon"
-            android:contentDescription="@string/attach"
-            android:rotation="45"
-            android:src="@drawable/ic_attach" />
+            <ImageButton
+                android:id="@+id/emoji_button"
+                style="@style/Talkflow.InputIcon"
+                android:contentDescription="@string/emoji"
+                android:src="@drawable/ic_emoji" />
+
+            <EditText
+                android:id="@+id/message_input"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="@string/hint_message"
+                android:importantForAutofill="no"
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLines="6"
+                android:minHeight="48dp"
+                android:paddingHorizontal="2dp"
+                android:paddingVertical="12dp"
+                android:textColor="@color/tf_text_primary"
+                android:textColorHint="@color/tf_text_secondary"
+                android:textSize="17sp" />
+
+            <ImageButton
+                android:id="@+id/attach_button"
+                style="@style/Talkflow.InputIcon"
+                android:contentDescription="@string/attach"
+                android:rotation="45"
+                android:src="@drawable/ic_attach" />
+        </LinearLayout>
 
         <ImageButton
             android:id="@+id/send_button"
-            style="@style/Talkflow.InputIcon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_send_button"
             android:contentDescription="@string/record_voice"
-            android:src="@drawable/ic_mic" />
+            android:elevation="1dp"
+            android:src="@drawable/ic_mic"
+            app:tint="@color/tf_on_primary" />
     </LinearLayout>
 </LinearLayout>

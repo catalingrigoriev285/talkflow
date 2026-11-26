@@ -1,6 +1,7 @@
 package com.example.talkflow;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -26,6 +27,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -70,7 +72,7 @@ public class ChatListActivity extends BaseActivity {
         myName = user.getDisplayName();
 
         setContentView(R.layout.activity_chat_list);
-        setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.content_root), false);
+        setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.content_root), true);
 
         drawerLayout = findViewById(R.id.drawer_layout);
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
@@ -346,15 +348,21 @@ public class ChatListActivity extends BaseActivity {
             bindAvatar(h.avatar, chat.name);
             h.name.setText(chat.name);
             h.message.setText(chat.lastMessage == null ? "" : chat.lastMessage);
-            h.time.setText(formatChatTime(chat.lastAt));
+            Context context = h.itemView.getContext();
+            h.time.setText(formatChatTime(context, chat.lastAt));
             h.onlineDot.setVisibility(View.GONE); // presence needs Realtime Database; not wired yet
             h.readStatus.setVisibility(chat.fromMe ? View.VISIBLE : View.GONE);
             h.readStatus.setImageResource(chat.readByOther ? R.drawable.ic_done_all : R.drawable.ic_check);
+            ImageViewCompat.setImageTintList(h.readStatus, ColorStateList.valueOf(ContextCompat.getColor(
+                    context, chat.readByOther ? R.color.tf_read_check : R.color.tf_text_secondary)));
+            // WhatsApp highlights the time of chats with unread messages in the accent color.
+            h.time.setTextColor(ContextCompat.getColor(
+                    context, chat.unread > 0 ? R.color.tf_primary : R.color.tf_text_secondary));
             if (chat.unread > 0) {
                 h.badge.setVisibility(View.VISIBLE);
                 h.badge.setText(String.valueOf(chat.unread));
                 h.badge.setBackgroundTintList(ColorStateList.valueOf(
-                        ContextCompat.getColor(h.itemView.getContext(), R.color.tf_badge)));
+                        ContextCompat.getColor(context, R.color.tf_badge)));
             } else {
                 h.badge.setVisibility(View.GONE);
             }

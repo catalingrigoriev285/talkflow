@@ -38,7 +38,7 @@
             android:background="@color/tf_background"
             android:orientation="vertical">
 
-            <!-- Profile header: continues the toolbar color, scrolls away beneath it. -->
+            <!-- Profile header: same surface as the toolbar, scrolls away beneath it. -->
             <LinearLayout
                 android:id="@+id/profile_header"
                 android:layout_width="match_parent"
@@ -70,16 +70,16 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         tools:text="Alex Morgan"
-                        android:textColor="@color/white"
-                        android:textSize="18sp"
-                        android:textStyle="bold" />
+                        android:fontFamily="sans-serif-medium"
+                        android:textColor="@color/tf_text_primary"
+                        android:textSize="19sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="@string/status_online"
-                        android:textColor="@color/tf_toolbar_subtitle"
+                        android:textColor="@color/tf_text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
 
@@ -90,9 +90,8 @@
                     android:layout_height="wrap_content"
                     android:contentDescription="@string/add_profile_photo"
                     android:src="@drawable/ic_camera"
-                    app:backgroundTint="@color/white"
                     app:fabSize="mini"
-                    app:tint="@color/tf_icon" />
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Talkflow.Circle" />
             </LinearLayout>
 
             <TextView

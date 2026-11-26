@@ -36,7 +36,7 @@
                 android:padding="30dp"
                 android:rotation="-25"
                 android:src="@drawable/ic_send"
-                app:tint="@color/white" />
+                app:tint="@color/tf_on_primary" />
 
             <TextView
                 android:id="@+id/title"

@@ -23,7 +23,7 @@
 
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbar"
-                style="@style/Widget.Talkflow.Toolbar"
+                style="@style/Widget.Talkflow.Toolbar.Brand"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
                 app:menu="@menu/menu_chat_list"

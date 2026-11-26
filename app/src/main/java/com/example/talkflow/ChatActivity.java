@@ -1,11 +1,17 @@
 package com.example.talkflow;
 
+import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.format.DateUtils;
+import android.text.style.AbsoluteSizeSpan;
+import android.text.style.ForegroundColorSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -86,7 +92,7 @@ public class ChatActivity extends BaseActivity {
         if (name == null) name = getString(R.string.app_name);
 
         setContentView(R.layout.activity_chat);
-        setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.input_bar), false);
+        setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.input_bar), true);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
@@ -193,6 +199,7 @@ public class ChatActivity extends BaseActivity {
                 readFlags[i] = myMessagesFromEnd > otherUnread;
             }
         }
+        int previousType = Message.DATE;
         for (int i = 0; i < messageDocs.size(); i++) {
             DocumentSnapshot doc = messageDocs.get(i);
             Date date = doc.getDate("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
@@ -200,12 +207,16 @@ public class ChatActivity extends BaseActivity {
             Calendar day = Calendar.getInstance();
             day.setTime(date);
             if (lastDay == null || !sameDay(lastDay, day)) {
-                rows.add(new Message(Message.DATE, formatDay(date), null, false));
+                rows.add(new Message(Message.DATE, formatDay(date), null, false, false));
                 lastDay = day;
+                previousType = Message.DATE;
             }
             boolean mine = user.getUid().equals(doc.getString("senderId"));
-            rows.add(new Message(mine ? Message.OUT : Message.IN, doc.getString("text"),
-                    TIME_FORMAT.get().format(date), readFlags[i]));
+            int type = mine ? Message.OUT : Message.IN;
+            // Like WhatsApp, only the first bubble of a run from the same sender gets a tail.
+            rows.add(new Message(type, doc.getString("text"),
+                    TIME_FORMAT.get().format(date), readFlags[i], type != previousType));
+            previousType = type;
         }
         messages.clear();
         messages.addAll(rows);
@@ -215,12 +226,10 @@ public class ChatActivity extends BaseActivity {
         }
     }
 
-    /** Telegram swaps the mic for a blue send arrow while there is text to send. */
+    /** The round button shows a mic, and turns into a send arrow while there is text to send. */
     private void updateSendButton(boolean hasText) {
         sendButton.setImageResource(hasText ? R.drawable.ic_send : R.drawable.ic_mic);
         sendButton.setContentDescription(getString(hasText ? R.string.send : R.string.record_voice));
-        int color = ContextCompat.getColor(this, hasText ? R.color.tf_primary : R.color.tf_icon);
-        ImageViewCompat.setImageTintList(sendButton, ColorStateList.valueOf(color));
     }
 
     /**
@@ -279,6 +288,7 @@ public class ChatActivity extends BaseActivity {
 
     private String formatDay(Date date) {
         if (DateUtils.isToday(date.getTime())) return getString(R.string.date_today);
+        if (isYesterday(date.getTime())) return getString(R.string.date_yesterday);
         return DateFormat.getDateInstance(DateFormat.LONG).format(date);
     }
 
@@ -294,13 +304,31 @@ public class ChatActivity extends BaseActivity {
         final String text;
         final String time;
         final boolean read;
+        /** First message of a run from the same sender: drawn with a tail and extra spacing. */
+        final boolean firstInGroup;
 
-        Message(int type, String text, String time, boolean read) {
+        Message(int type, String text, String time, boolean read, boolean firstInGroup) {
             this.type = type;
             this.text = text;
             this.time = time;
             this.read = read;
+            this.firstInGroup = firstInGroup;
         }
+    }
+
+    /**
+     * Characters appended invisibly after the message text so its last line leaves room for
+     * the time (and ticks) overlaid in the bubble's bottom-right corner, as WhatsApp does.
+     */
+    private static CharSequence withMetaSpace(String text, String time, boolean withTicks) {
+        SpannableStringBuilder sb = new SpannableStringBuilder(text == null ? "" : text);
+        int start = sb.length();
+        sb.append("   ").append(time == null ? "" : time);
+        if (withTicks) sb.append("       ");
+        int end = sb.length();
+        sb.setSpan(new AbsoluteSizeSpan(11, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new ForegroundColorSpan(Color.TRANSPARENT), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
     }
 
     private static final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
@@ -332,9 +360,33 @@ public class ChatActivity extends BaseActivity {
         @Override
         public void onBindViewHolder(@NonNull Holder h, int position) {
             Message m = messages.get(position);
-            h.text.setText(m.text);
-            if (h.time != null) h.time.setText(m.time);
-            if (h.status != null) h.status.setImageResource(m.read ? R.drawable.ic_done_all : R.drawable.ic_check);
+            if (m.type == Message.DATE) {
+                h.text.setText(m.text);
+                return;
+            }
+            Context context = h.itemView.getContext();
+            boolean out = m.type == Message.OUT;
+            h.text.setText(withMetaSpace(m.text, m.time, out));
+            h.time.setText(m.time);
+            if (h.bubble != null) {
+                int background = out
+                        ? (m.firstInGroup ? R.drawable.bg_bubble_out_tail : R.drawable.bg_bubble_out)
+                        : (m.firstInGroup ? R.drawable.bg_bubble_in_tail : R.drawable.bg_bubble_in);
+                // setBackgroundResource resets padding on some API levels, so keep it.
+                int l = h.bubble.getPaddingLeft(), t = h.bubble.getPaddingTop();
+                int r = h.bubble.getPaddingRight(), b = h.bubble.getPaddingBottom();
+                h.bubble.setBackgroundResource(background);
+                h.bubble.setPadding(l, t, r, b);
+            }
+            float density = context.getResources().getDisplayMetrics().density;
+            int top = Math.round((m.firstInGroup ? 8 : 2) * density);
+            h.itemView.setPadding(h.itemView.getPaddingLeft(), top,
+                    h.itemView.getPaddingRight(), h.itemView.getPaddingBottom());
+            if (h.status != null) {
+                h.status.setImageResource(m.read ? R.drawable.ic_done_all : R.drawable.ic_check);
+                ImageViewCompat.setImageTintList(h.status, ColorStateList.valueOf(ContextCompat.getColor(
+                        context, m.read ? R.color.tf_read_check : R.color.tf_bubble_out_meta)));
+            }
         }
 
         @Override
@@ -346,9 +398,11 @@ public class ChatActivity extends BaseActivity {
             final TextView text;
             final TextView time;
             final ImageView status;
+            final View bubble;
 
             Holder(View v) {
                 super(v);
+                bubble = v.findViewById(R.id.bubble);
                 text = v.findViewById(R.id.message_text);
                 time = v.findViewById(R.id.message_time);
                 status = v.findViewById(R.id.message_status);

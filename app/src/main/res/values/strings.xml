@@ -67,6 +67,7 @@
     <string name="status_online">online</string>
     <string name="status_last_seen">last seen recently</string>
     <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

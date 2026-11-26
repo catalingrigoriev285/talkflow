@@ -40,7 +40,7 @@ public class SettingsActivity extends BaseActivity {
         user = requireUser();
         if (user == null) return;
         setContentView(R.layout.activity_settings);
-        setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.scroll), false);
+        setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.scroll), true);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());

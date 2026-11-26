@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Outgoing bubble tail: points out of the bubble's top-right corner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="8dp"
+    android:height="12dp"
+    android:viewportWidth="8"
+    android:viewportHeight="12">
+    <path
+        android:fillColor="@color/tf_bubble_out"
+        android:pathData="M0,0 L6.5,0 Q8,0 7.1,1.2 L0,12 Z" />
+</vector>
