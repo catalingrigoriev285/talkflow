@@ -1,0 +1,408 @@
+package com.example.talkflow;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextUtils;
+import android.text.style.AbsoluteSizeSpan;
+import android.text.style.ForegroundColorSpan;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.List;
+
+/** Rows of the chat screen: date pills and incoming / outgoing bubbles of every message kind. */
+final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
+
+    static final Object PAYLOAD_VOICE = new Object();
+
+    static final class Message {
+        static final int DATE = 0;
+        static final int IN = 1;
+        static final int OUT = 2;
+
+        static final int PENDING = 0;
+        static final int SENT = 1;
+        static final int DELIVERED = 2;
+        static final int READ = 3;
+
+        static final String TEXT = "text";
+        static final String IMAGE = "image";
+        static final String VOICE = "voice";
+        static final String FILE = "file";
+
+        final int type;
+        String id;
+        String senderId;
+        String kind = TEXT;
+        String text;
+        String time;
+        int status;
+        /** First message of a run from the same sender: drawn with a tail and extra spacing. */
+        boolean firstInGroup;
+        boolean deleted;
+        String mediaId;
+        int width;
+        int height;
+        long durationMs;
+        String fileName;
+        long fileSize;
+        String mimeType;
+        String replyId;
+        String replySenderId;
+        String replyText;
+
+        Message(int type) {
+            this.type = type;
+        }
+
+        static Message date(String label) {
+            Message m = new Message(DATE);
+            m.text = label;
+            return m;
+        }
+
+        boolean hasText() {
+            return !TextUtils.isEmpty(text);
+        }
+    }
+
+    interface Listener {
+        void onMessageLongPress(Message message, View anchor);
+
+        void onReplyQuoteClick(String messageId);
+
+        void onImageClick(Message message);
+
+        void onFileClick(Message message);
+
+        void onVoiceClick(Message message);
+    }
+
+    private final List<Message> messages;
+    private final String chatId;
+    private final String myUid;
+    private final Listener listener;
+    private String otherName = "";
+
+    MessageAdapter(List<Message> messages, String chatId, String myUid, Listener listener) {
+        this.messages = messages;
+        this.chatId = chatId;
+        this.myUid = myUid;
+        this.listener = listener;
+    }
+
+    void setOtherName(String name) {
+        otherName = name;
+    }
+
+    int indexOf(String messageId) {
+        for (int i = 0; i < messages.size(); i++) {
+            if (messageId.equals(messages.get(i).id)) return i;
+        }
+        return -1;
+    }
+
+    int indexOfMedia(String mediaId) {
+        for (int i = 0; i < messages.size(); i++) {
+            if (mediaId.equals(messages.get(i).mediaId)) return i;
+        }
+        return -1;
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return messages.get(position).type;
+    }
+
+    @NonNull
+    @Override
+    public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        int layout;
+        if (viewType == Message.DATE) {
+            layout = R.layout.item_message_date;
+        } else if (viewType == Message.OUT) {
+            layout = R.layout.item_message_out;
+        } else {
+            layout = R.layout.item_message_in;
+        }
+        return new Holder(LayoutInflater.from(parent.getContext()).inflate(layout, parent, false));
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull Holder h, int position, @NonNull List<Object> payloads) {
+        if (payloads.contains(PAYLOAD_VOICE)) {
+            bindVoiceState(h, messages.get(position));
+            return;
+        }
+        super.onBindViewHolder(h, position, payloads);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull Holder h, int position) {
+        Message m = messages.get(position);
+        if (m.type == Message.DATE) {
+            h.text.setText(m.text);
+            return;
+        }
+        Context context = h.itemView.getContext();
+        boolean out = m.type == Message.OUT;
+
+        // Bubble shape and spacing.
+        int background = out
+                ? (m.firstInGroup ? R.drawable.bg_bubble_out_tail : R.drawable.bg_bubble_out)
+                : (m.firstInGroup ? R.drawable.bg_bubble_in_tail : R.drawable.bg_bubble_in);
+        int l = h.bubble.getPaddingLeft(), t = h.bubble.getPaddingTop();
+        int r = h.bubble.getPaddingRight(), b = h.bubble.getPaddingBottom();
+        h.bubble.setBackgroundResource(background); // may reset padding on old Android versions
+        h.bubble.setPadding(l, t, r, b);
+        h.itemView.setPadding(h.itemView.getPaddingLeft(), BaseActivity.dp(context, m.firstInGroup ? 8 : 2),
+                h.itemView.getPaddingRight(), h.itemView.getPaddingBottom());
+        h.bubble.setOnLongClickListener(v -> {
+            listener.onMessageLongPress(m, h.bubble);
+            return true;
+        });
+
+        h.time.setText(m.time);
+        int metaColor = ContextCompat.getColor(context, out ? R.color.tf_bubble_out_meta : R.color.tf_bubble_in_meta);
+
+        if (m.deleted) {
+            hideMediaParts(h);
+            h.text.setVisibility(View.VISIBLE);
+            SpannableStringBuilder sb = new SpannableStringBuilder(context.getString(
+                    out ? R.string.message_deleted_by_you : R.string.message_deleted));
+            sb.setSpan(new android.text.style.StyleSpan(Typeface.ITALIC), 0, sb.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new ForegroundColorSpan(metaColor), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            h.text.setText(withMetaSpace(sb, m.time, false));
+            styleMeta(h, false, metaColor);
+            if (h.status != null) h.status.setVisibility(View.GONE);
+            return;
+        }
+
+        bindReply(h, m, context);
+        boolean imageOnly = Message.IMAGE.equals(m.kind) && !m.hasText();
+        bindImage(h, m, context);
+        bindVoice(h, m);
+        bindFile(h, m, context);
+
+        if (imageOnly) {
+            h.text.setVisibility(View.GONE);
+        } else {
+            h.text.setVisibility(View.VISIBLE);
+            // Media without a caption still gets an empty line that holds the time.
+            h.text.setText(withMetaSpace(m.hasText() ? m.text : "", m.time, out));
+        }
+        styleMeta(h, imageOnly, metaColor);
+
+        if (h.status != null) {
+            h.status.setVisibility(View.VISIBLE);
+            int icon;
+            int tint;
+            switch (m.status) {
+                case Message.PENDING:
+                    icon = R.drawable.ic_schedule;
+                    tint = metaColor;
+                    break;
+                case Message.SENT:
+                    icon = R.drawable.ic_check;
+                    tint = metaColor;
+                    break;
+                case Message.DELIVERED:
+                    icon = R.drawable.ic_done_all;
+                    tint = metaColor;
+                    break;
+                default:
+                    icon = R.drawable.ic_done_all;
+                    tint = ContextCompat.getColor(context, R.color.tf_read_check);
+            }
+            if (imageOnly && m.status != Message.READ) tint = Color.WHITE;
+            h.status.setImageResource(icon);
+            ImageViewCompat.setImageTintList(h.status, ColorStateList.valueOf(tint));
+        }
+    }
+
+    private void hideMediaParts(Holder h) {
+        h.replyQuote.setVisibility(View.GONE);
+        h.image.setVisibility(View.GONE);
+        h.voiceRow.setVisibility(View.GONE);
+        h.fileRow.setVisibility(View.GONE);
+    }
+
+    /** Time over a photo gets a dark pill and white text, like WhatsApp. */
+    private void styleMeta(Holder h, boolean overlay, int metaColor) {
+        h.meta.setBackgroundResource(overlay ? R.drawable.bg_meta_overlay : 0);
+        h.time.setTextColor(overlay ? Color.WHITE : metaColor);
+    }
+
+    private void bindReply(Holder h, Message m, Context context) {
+        if (m.replyId == null) {
+            h.replyQuote.setVisibility(View.GONE);
+            return;
+        }
+        h.replyQuote.setVisibility(View.VISIBLE);
+        h.replyName.setText(myUid.equals(m.replySenderId) ? context.getString(R.string.notification_you) : otherName);
+        h.replyText.setText(m.replyText);
+        h.replyQuote.setOnClickListener(v -> listener.onReplyQuoteClick(m.replyId));
+    }
+
+    private void bindImage(Holder h, Message m, Context context) {
+        if (!Message.IMAGE.equals(m.kind) || m.mediaId == null) {
+            h.image.setVisibility(View.GONE);
+            return;
+        }
+        h.image.setVisibility(View.VISIBLE);
+        int maxWidth = BaseActivity.dp(context, 250);
+        int width = maxWidth;
+        int height = m.width > 0 && m.height > 0 ? Math.round(width * (m.height / (float) m.width)) : width;
+        height = Math.max(BaseActivity.dp(context, 120), Math.min(height, BaseActivity.dp(context, 340)));
+        ViewGroup.LayoutParams params = h.image.getLayoutParams();
+        params.width = width;
+        params.height = height;
+        h.image.setLayoutParams(params);
+        h.image.setImageDrawable(null);
+        h.image.setTag(m.mediaId);
+        MediaRepository.loadBitmap(context, chatId, m.mediaId, 720, bitmap -> {
+            if (bitmap != null && m.mediaId.equals(h.image.getTag())) h.image.setImageBitmap(bitmap);
+        });
+        h.image.setOnClickListener(v -> listener.onImageClick(m));
+        h.image.setOnLongClickListener(v -> {
+            listener.onMessageLongPress(m, h.bubble);
+            return true;
+        });
+    }
+
+    private void bindVoice(Holder h, Message m) {
+        if (!Message.VOICE.equals(m.kind) || m.mediaId == null) {
+            h.voiceRow.setVisibility(View.GONE);
+            return;
+        }
+        h.voiceRow.setVisibility(View.VISIBLE);
+        h.voiceSeek.setMax((int) Math.max(1, m.durationMs));
+        h.voicePlay.setOnClickListener(v -> listener.onVoiceClick(m));
+        h.voiceSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser) VoicePlayer.seekTo(m.mediaId, progress);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+        bindVoiceState(h, m);
+    }
+
+    private void bindVoiceState(Holder h, Message m) {
+        if (m.mediaId == null || h.voiceRow == null) return;
+        boolean current = VoicePlayer.isCurrent(m.mediaId);
+        boolean playing = VoicePlayer.isPlaying(m.mediaId);
+        int position = VoicePlayer.position(m.mediaId);
+        h.voicePlay.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        h.voicePlay.setContentDescription(h.itemView.getContext().getString(
+                playing ? R.string.pause_voice : R.string.play_voice));
+        h.voiceSeek.setProgress(current ? position : 0);
+        h.voiceDuration.setText(MediaRepository.formatDuration(current ? position : m.durationMs));
+    }
+
+    private void bindFile(Holder h, Message m, Context context) {
+        if (!Message.FILE.equals(m.kind) || m.mediaId == null) {
+            h.fileRow.setVisibility(View.GONE);
+            return;
+        }
+        h.fileRow.setVisibility(View.VISIBLE);
+        h.fileName.setText(m.fileName == null ? context.getString(R.string.attach_document) : m.fileName);
+        String size = MediaRepository.formatSize(m.fileSize);
+        String extension = extensionOf(m.fileName);
+        h.fileSize.setText(extension == null ? size : size + " · " + extension);
+        h.fileRow.setOnClickListener(v -> listener.onFileClick(m));
+        h.fileRow.setOnLongClickListener(v -> {
+            listener.onMessageLongPress(m, h.bubble);
+            return true;
+        });
+    }
+
+    @Nullable
+    private static String extensionOf(@Nullable String name) {
+        if (name == null) return null;
+        int dot = name.lastIndexOf('.');
+        return dot < 0 || dot == name.length() - 1 ? null : name.substring(dot + 1).toUpperCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * Characters appended invisibly after the message text so its last line leaves room for
+     * the time (and ticks) overlaid in the bubble's bottom-right corner, as WhatsApp does.
+     */
+    static CharSequence withMetaSpace(CharSequence text, String time, boolean withTicks) {
+        SpannableStringBuilder sb = new SpannableStringBuilder(text == null ? "" : text);
+        int start = sb.length();
+        sb.append("   ").append(time == null ? "" : time);
+        if (withTicks) sb.append("       ");
+        int end = sb.length();
+        sb.setSpan(new AbsoluteSizeSpan(11, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new ForegroundColorSpan(Color.TRANSPARENT), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
+    }
+
+    @Override
+    public int getItemCount() {
+        return messages.size();
+    }
+
+    static final class Holder extends RecyclerView.ViewHolder {
+        final TextView text;
+        final TextView time;
+        final ImageView status;
+        final View bubble;
+        final View meta;
+        final View replyQuote;
+        final TextView replyName;
+        final TextView replyText;
+        final ImageView image;
+        final View voiceRow;
+        final ImageButton voicePlay;
+        final SeekBar voiceSeek;
+        final TextView voiceDuration;
+        final View fileRow;
+        final TextView fileName;
+        final TextView fileSize;
+
+        Holder(View v) {
+            super(v);
+            bubble = v.findViewById(R.id.bubble);
+            text = v.findViewById(R.id.message_text);
+            time = v.findViewById(R.id.message_time);
+            status = v.findViewById(R.id.message_status);
+            meta = v.findViewById(R.id.meta);
+            replyQuote = v.findViewById(R.id.reply_quote);
+            replyName = v.findViewById(R.id.reply_name);
+            replyText = v.findViewById(R.id.reply_text);
+            image = v.findViewById(R.id.image);
+            voiceRow = v.findViewById(R.id.voice_row);
+            voicePlay = v.findViewById(R.id.voice_play);
+            voiceSeek = v.findViewById(R.id.voice_seek);
+            voiceDuration = v.findViewById(R.id.voice_duration);
+            fileRow = v.findViewById(R.id.file_row);
+            fileName = v.findViewById(R.id.file_name);
+            fileSize = v.findViewById(R.id.file_size);
+        }
+    }
+}

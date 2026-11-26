@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Security rules for Talkflow. Paste into Firebase console → Firestore Database → Rules,
-// or deploy with: firebase deploy --only firestore:rules
+// or deploy with: firebase deploy --only firestore:rules (works on the free Spark plan).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -14,8 +14,13 @@ service cloud.firestore {
       return signedIn() && request.auth.uid in chatId.split('_');
     }
 
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
     // Public profiles: any signed-in user can look others up by email.
     // Users can only write their own profile, with their own sign-in email.
+    // Fields: name, email, phone, bio, photoVersion, online, lastSeen, createdAt.
     match /users/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
@@ -23,8 +28,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Push-notification device tokens: private to their owner. The Cloud Function reads
-    // them with admin access, which bypasses these rules.
+    // Profile photos, kept apart from users/{uid} so email lookups stay small.
+    match /avatars/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() <= 200000;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Push-notification device tokens: private to their owner. Only used if the
+    // Cloud Function is deployed (needs the Blaze plan).
     match /fcmTokens/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
@@ -38,19 +52,50 @@ service cloud.firestore {
       allow create: if isChatMember(chatId)
         && request.resource.data.members.size() == 2
         && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1];
+      // Members may change previews, counters, names, typing, delivered and clearedAt.
       allow update: if isChatMember(chatId)
         && request.resource.data.members == resource.data.members;
       allow delete: if false;
 
       match /messages/{messageId} {
+        function validNew(d) {
+          let type = d.get('type', 'text');
+          let text = d.get('text', '');
+          return d.senderId == request.auth.uid
+            && d.createdAt == request.time
+            && text is string && text.size() <= 4096
+            && ((type == 'text' && text.size() > 0)
+                || (type in ['image', 'voice', 'file'] && d.mediaId is string));
+        }
+
+        allow read: if isChatMember(chatId);
+        allow create: if isChatMember(chatId) && validNew(request.resource.data);
+        allow update: if isChatMember(chatId) && (
+          // Delete for everyone: only the sender, only blanking the content.
+          (resource.data.senderId == request.auth.uid
+            && request.resource.data.deleted == true
+            && request.resource.data.get('text', '') == ''
+            && changedOnly(['deleted', 'text', 'mediaId', 'replyTo', 'width', 'height',
+                            'durationMs', 'fileName', 'fileSize', 'mimeType']))
+          ||
+          // Delete for me: a member adds only their own uid to deletedFor.
+          (changedOnly(['deletedFor'])
+            && request.resource.data.deletedFor.toSet()
+                 .difference(resource.data.get('deletedFor', []).toSet())
+                 == [request.auth.uid].toSet())
+        );
+        allow delete: if false;
+      }
+
+      // Photos, voice messages and files, stored as bytes (no Cloud Storage on Spark).
+      match /media/{mediaId} {
         allow read: if isChatMember(chatId);
         allow create: if isChatMember(chatId)
           && request.resource.data.senderId == request.auth.uid
-          && request.resource.data.text is string
-          && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 4096
-          && request.resource.data.createdAt == request.time;
-        allow update, delete: if false;
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 950000;
+        allow delete: if isChatMember(chatId) && resource.data.senderId == request.auth.uid;
+        allow update: if false;
       }
     }
   }

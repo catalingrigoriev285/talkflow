@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- View tag: the uid whose photo an avatar view is waiting for (AvatarLoader). -->
+    <item name="avatar_uid" type="id" />
+</resources>

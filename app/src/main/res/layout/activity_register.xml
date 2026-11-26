@@ -54,6 +54,15 @@
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_camera"
                     app:tint="@color/tf_primary" />
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/avatar_preview"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Talkflow.Circle" />
             </FrameLayout>
 
             <TextView

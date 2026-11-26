@@ -39,9 +39,10 @@ import java.util.Collections;
 import java.util.Map;
 
 /**
- * Receives pushes sent by the notifyNewMessage Cloud Function (see functions/index.js)
- * and shows Telegram-style message notifications, following the user's choices in
- * {@link NotificationSettingsActivity}.
+ * Shows message notifications, following the user's choices in
+ * {@link NotificationSettingsActivity}. On the free Spark plan they come from
+ * {@link MessageNotifier}; if the notifyNewMessage Cloud Function (functions/index.js) is
+ * ever deployed on Blaze, its pushes arrive here too.
  *
  * Device tokens are stored in fcmTokens/{uid}.tokens, readable only by their owner.
  */
@@ -84,8 +85,11 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
      * Stops pushes to this device for the current account, then signs out. Waits briefly for
      * the token removal so the next account on this phone doesn't get the old one's messages.
      */
-    static void signOut(Runnable onSignedOut) {
+    static void signOut(Context context, Runnable onSignedOut) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        Presence.write(false);
+        MessageSyncService.stop(context);
+        NotificationManagerCompat.from(context).cancelAll();
         Handler handler = new Handler(Looper.getMainLooper());
         boolean[] done = {false};
         Runnable finish = () -> {

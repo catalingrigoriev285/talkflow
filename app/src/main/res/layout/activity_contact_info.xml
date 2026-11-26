@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/tf_section_gap"
+    android:orientation="vertical"
+    tools:context=".ContactInfoActivity">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/tf_toolbar"
+        android:theme="@style/ThemeOverlay.Talkflow.Toolbar"
+        app:liftOnScroll="false">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            style="@style/Widget.Talkflow.Toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:title="@string/contact_info" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/tf_background"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="16dp"
+                android:paddingBottom="16dp">
+
+                <TextView
+                    android:id="@+id/avatar"
+                    style="@style/Talkflow.Avatar"
+                    android:layout_width="120dp"
+                    android:layout_height="120dp"
+                    android:textSize="42sp"
+                    tools:backgroundTint="#65AADD"
+                    tools:text="AJ" />
+
+                <TextView
+                    android:id="@+id/name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="24dp"
+                    android:layout_marginTop="14dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:textColor="@color/tf_text_primary"
+                    android:textSize="24sp"
+                    tools:text="Alice Johnson" />
+
+                <TextView
+                    android:id="@+id/status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/tf_text_secondary"
+                    android:textSize="15sp"
+                    tools:text="last seen today at 14:05" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/action_message"
+                        style="@style/Talkflow.InfoAction">
+
+                        <ImageView
+                            style="@style/Talkflow.InfoActionIcon"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chat" />
+
+                        <TextView
+                            style="@style/Talkflow.InfoActionLabel"
+                            android:text="@string/action_message" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/action_call"
+                        style="@style/Talkflow.InfoAction"
+                        android:layout_marginStart="12dp">
+
+                        <ImageView
+                            style="@style/Talkflow.InfoActionIcon"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_call" />
+
+                        <TextView
+                            style="@style/Talkflow.InfoActionLabel"
+                            android:text="@string/action_call" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <View style="@style/Talkflow.SectionGap" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/tf_background"
+                android:orientation="vertical"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    style="@style/Talkflow.SectionHeader"
+                    android:text="@string/label_about" />
+
+                <TextView
+                    android:id="@+id/about"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="20dp"
+                    android:paddingVertical="6dp"
+                    android:textColor="@color/tf_text_primary"
+                    android:textSize="16sp"
+                    tools:text="Hey there! I am using Talkflow." />
+
+                <TextView
+                    android:id="@+id/email"
+                    style="@style/Talkflow.SettingsRow"
+                    android:drawableStart="@drawable/ic_email"
+                    android:textIsSelectable="true"
+                    tools:text="alice@example.com" />
+
+                <TextView
+                    android:id="@+id/phone"
+                    style="@style/Talkflow.SettingsRow"
+                    android:drawableStart="@drawable/ic_call"
+                    android:textIsSelectable="true"
+                    tools:text="+1 234 567 8900" />
+            </LinearLayout>
+
+            <View style="@style/Talkflow.SectionGap" />
+
+            <TextView
+                android:id="@+id/row_clear_chat"
+                style="@style/Talkflow.SettingsRow"
+                android:background="@color/tf_background"
+                android:drawableStart="@drawable/ic_delete"
+                android:drawableTint="@color/tf_danger"
+                android:foreground="?attr/selectableItemBackground"
+                android:text="@string/clear_chat"
+                android:textColor="@color/tf_danger" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

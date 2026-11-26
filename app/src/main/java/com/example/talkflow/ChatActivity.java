@@ -1,43 +1,68 @@
 package com.example.talkflow;
 
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.res.ColorStateList;
-import android.graphics.Color;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Canvas;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.format.DateUtils;
-import android.text.style.AbsoluteSizeSpan;
-import android.text.style.ForegroundColorSpan;
-import android.view.LayoutInflater;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.core.widget.ImageViewCompat;
+import androidx.core.content.FileProvider;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.emoji2.emojipicker.EmojiPickerView;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.Blob;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldPath;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.MetadataChanges;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.WriteBatch;
 
+import java.io.File;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -48,7 +73,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-public class ChatActivity extends BaseActivity {
+import com.example.talkflow.MessageAdapter.Message;
+
+public class ChatActivity extends BaseActivity implements MessageAdapter.Listener, VoicePlayer.Listener {
 
     public static final String EXTRA_CHAT_ID = "com.example.talkflow.extra.CHAT_ID";
     public static final String EXTRA_NAME = "com.example.talkflow.extra.NAME";
@@ -58,29 +85,99 @@ public class ChatActivity extends BaseActivity {
 
     /** How many recent messages to keep live; older history can be paged in later. */
     private static final int MESSAGE_LIMIT = 300;
+    /** Write "typing" at most this often while the user types. */
+    private static final long TYPING_WRITE_MS = 3_000;
+    private static final int REPLY_SNIPPET = 120;
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private final List<Message> messages = new ArrayList<>();
     private final List<DocumentSnapshot> messageDocs = new ArrayList<>();
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FirebaseUser user;
+    private String chatId;
     private String otherUid;
+    private String otherName;
     private DocumentReference chatRef;
     private long otherUnread;
+    @Nullable
+    private Date deliveredToOther;
+    @Nullable
+    private Date clearedAt;
+    @Nullable
+    private Date otherTyping;
+    @Nullable
+    private DocumentSnapshot otherUserDoc;
+    @Nullable
+    private String lastMessageId;
+    private long lastTypingWrite;
 
     private MessageAdapter adapter;
     private RecyclerView messageList;
     private EditText input;
     private ImageButton sendButton;
+    private ImageButton emojiButton;
+    private View cameraButton;
+    private EmojiPickerView emojiPanel;
+    private TextView statusView;
+    @Nullable
+    private Message replyingTo;
+    private int keyboardHeight;
+
+    private final VoiceRecorder recorder = new VoiceRecorder();
+    private float recordStartX;
+    private boolean recordCancelled;
+
     private ListenerRegistration messagesListener;
     private ListenerRegistration chatListener;
+    private ListenerRegistration otherUserListener;
+    private OnBackPressedCallback closeEmojiPanel;
+
+    @Nullable
+    private Uri cameraUri;
+
+    private final Runnable headerRefresh = new Runnable() {
+        @Override
+        public void run() {
+            updateHeaderStatus();
+            handler.postDelayed(this, 5_000);
+        }
+    };
+
+    private final Runnable recordingTick = new Runnable() {
+        @Override
+        public void run() {
+            ((TextView) findViewById(R.id.recording_time))
+                    .setText(MediaRepository.formatDuration(recorder.elapsedMs()));
+            View dot = findViewById(R.id.recording_dot);
+            dot.setAlpha(dot.getAlpha() > 0.5f ? 0.3f : 1f);
+            if (recorder.isRecording()) handler.postDelayed(this, 500);
+        }
+    };
+
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickImage =
+            registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
+                if (uri != null) prepareImage(uri);
+            });
+    private final ActivityResultLauncher<Uri> takePicture =
+            registerForActivityResult(new ActivityResultContracts.TakePicture(), saved -> {
+                if (Boolean.TRUE.equals(saved) && cameraUri != null) prepareImage(cameraUri);
+            });
+    private final ActivityResultLauncher<String[]> pickDocument =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null) sendDocument(uri);
+            });
+    private final ActivityResultLauncher<String> micPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) Toast.makeText(this, R.string.hold_to_record, Toast.LENGTH_SHORT).show();
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         user = requireUser();
         if (user == null) return;
-        String chatId = getIntent().getStringExtra(EXTRA_CHAT_ID);
+        chatId = getIntent().getStringExtra(EXTRA_CHAT_ID);
         if (chatId == null) {
             finish();
             return;
@@ -88,8 +185,8 @@ public class ChatActivity extends BaseActivity {
         chatRef = db.collection(CHATS).document(chatId);
         otherUid = otherMember(chatId, user.getUid());
 
-        String name = getIntent().getStringExtra(EXTRA_NAME);
-        if (name == null) name = getString(R.string.app_name);
+        otherName = getIntent().getStringExtra(EXTRA_NAME);
+        if (otherName == null) otherName = getString(R.string.app_name);
 
         setContentView(R.layout.activity_chat);
         setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.input_bar), true);
@@ -97,23 +194,34 @@ public class ChatActivity extends BaseActivity {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
         toolbar.setOnMenuItemClickListener(item -> {
-            showComingSoon();
+            int id = item.getItemId();
+            if (id == R.id.action_contact_info) {
+                openContactInfo();
+            } else if (id == R.id.action_clear_chat) {
+                confirmClearChat(this, chatId);
+            } else {
+                showComingSoon(); // calls
+            }
             return true;
         });
-        bindAvatar(findViewById(R.id.avatar), name);
-        ((TextView) findViewById(R.id.chat_name)).setText(name);
-        ((TextView) findViewById(R.id.chat_status)).setText(R.string.status_last_seen);
-        findViewById(R.id.chat_header).setOnClickListener(v -> showComingSoon());
+        statusView = findViewById(R.id.chat_status);
+        bindHeader();
+        findViewById(R.id.chat_header).setOnClickListener(v -> openContactInfo());
 
-        adapter = new MessageAdapter(messages);
+        adapter = new MessageAdapter(messages, chatId, user.getUid(), this);
+        adapter.setOtherName(otherName);
         messageList = findViewById(R.id.messages);
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
         layoutManager.setStackFromEnd(true);
         messageList.setLayoutManager(layoutManager);
         messageList.setAdapter(adapter);
+        new ItemTouchHelper(new SwipeToReply()).attachToRecyclerView(messageList);
 
         input = findViewById(R.id.message_input);
         sendButton = findViewById(R.id.send_button);
+        emojiButton = findViewById(R.id.emoji_button);
+        cameraButton = findViewById(R.id.camera_button);
+        emojiPanel = findViewById(R.id.emoji_panel);
         input.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -125,34 +233,57 @@ public class ChatActivity extends BaseActivity {
 
             @Override
             public void afterTextChanged(Editable s) {
-                updateSendButton(!TextUtils.isEmpty(s.toString().trim()));
+                boolean hasText = !TextUtils.isEmpty(s.toString().trim());
+                updateSendButton(hasText);
+                onTyping(hasText);
             }
         });
-        sendButton.setOnClickListener(v -> {
-            String text = input.getText().toString().trim();
-            if (text.isEmpty()) {
-                showComingSoon(); // voice messages
-            } else {
-                sendMessage(text);
-            }
+        setupSendButton();
+        emojiButton.setOnClickListener(v -> toggleEmojiPanel());
+        emojiPanel.setOnEmojiPickedListener(item -> {
+            int start = Math.max(0, input.getSelectionStart());
+            int end = Math.max(0, input.getSelectionEnd());
+            input.getText().replace(Math.min(start, end), Math.max(start, end), item.getEmoji());
         });
-        findViewById(R.id.emoji_button).setOnClickListener(v -> showComingSoon());
-        findViewById(R.id.attach_button).setOnClickListener(v -> showComingSoon());
+        input.setOnClickListener(v -> hideEmojiPanel(false));
+        findViewById(R.id.attach_button).setOnClickListener(v -> showAttachSheet());
+        cameraButton.setOnClickListener(v -> openCamera());
+        findViewById(R.id.reply_bar_close).setOnClickListener(v -> cancelReply());
+
+        closeEmojiPanel = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                hideEmojiPanel(false);
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, closeEmojiPanel);
+    }
+
+    private void bindHeader() {
+        AvatarLoader.bind(findViewById(R.id.avatar), otherUid, otherName);
+        ((TextView) findViewById(R.id.chat_name)).setText(otherName);
+        updateHeaderStatus();
+    }
+
+    private void openContactInfo() {
+        startActivity(ContactInfoActivity.intent(this, chatId, otherName));
     }
 
     @Override
     protected void onStart() {
         super.onStart();
         if (user == null || chatRef == null) return;
-        openChatId = chatRef.getId();
-        TalkflowMessagingService.cancelChatNotification(this, chatRef.getId());
+        openChatId = chatId;
+        TalkflowMessagingService.cancelChatNotification(this, chatId);
+        VoicePlayer.setListener(this);
 
         // Live messages: Firestore keeps a streaming connection open and pushes new
-        // messages from either side as soon as they are written.
+        // messages from either side as soon as they are written. Metadata changes tell us
+        // when a pending message has reached the server (clock → tick).
         messagesListener = chatRef.collection(MESSAGES)
                 .orderBy("createdAt")
                 .limitToLast(MESSAGE_LIMIT)
-                .addSnapshotListener((snapshot, e) -> {
+                .addSnapshotListener(MetadataChanges.INCLUDE, (snapshot, e) -> {
                     if (e != null) {
                         Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show();
                         return;
@@ -164,29 +295,88 @@ public class ChatActivity extends BaseActivity {
                     rebuildMessages();
                 });
 
-        // The chat document carries unread counters: reset ours while the chat is open,
-        // and use the other person's to show read ticks.
+        // The chat document carries unread counters (read ticks), delivered times (grey
+        // double ticks), typing marks and when I cleared the chat.
         chatListener = chatRef.addSnapshotListener((doc, e) -> {
             if (doc == null || !doc.exists()) return;
             if (unreadCount(doc, user.getUid()) > 0) {
                 chatRef.update(FieldPath.of("unread", user.getUid()), 0);
             }
-            long previous = otherUnread;
             otherUnread = unreadCount(doc, otherUid);
-            if (previous != otherUnread) rebuildMessages();
+            deliveredToOther = doc.getDate("delivered." + otherUid, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
+            clearedAt = doc.getDate("clearedAt." + user.getUid(), DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
+            otherTyping = doc.getDate("typing." + otherUid, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
+            updateHeaderStatus();
+            rebuildMessages();
         });
+
+        otherUserListener = db.collection(USERS).document(otherUid).addSnapshotListener((doc, e) -> {
+            if (doc == null || !doc.exists()) return;
+            otherUserDoc = doc;
+            String name = doc.getString("name");
+            if (!TextUtils.isEmpty(name) && !name.equals(otherName)) {
+                otherName = name;
+                adapter.setOtherName(name);
+            }
+            AvatarLoader.noteVersion(otherUid, doc.getLong("photoVersion"));
+            bindHeader();
+        });
+        handler.post(headerRefresh);
     }
 
     @Override
     protected void onStop() {
-        if (chatRef != null && chatRef.getId().equals(openChatId)) openChatId = null;
+        if (chatId != null && chatId.equals(openChatId)) openChatId = null;
+        handler.removeCallbacks(headerRefresh);
         if (messagesListener != null) messagesListener.remove();
         if (chatListener != null) chatListener.remove();
+        if (otherUserListener != null) otherUserListener.remove();
+        if (recorder.isRecording()) stopRecording(true);
+        clearTyping();
+        VoicePlayer.setListener(null);
+        VoicePlayer.release();
         super.onStop();
     }
 
-    /** Turns message documents into rows with date separators and read ticks. */
+    // ---- Header: presence and typing ------------------------------------------------------
+
+    private void updateHeaderStatus() {
+        if (statusView == null) return;
+        boolean typing = otherTyping != null
+                && Math.abs(System.currentTimeMillis() - otherTyping.getTime()) < ChatListActivity.TYPING_FRESH_MS;
+        if (typing) {
+            statusView.setText(R.string.status_typing);
+            statusView.setTextColor(ContextCompat.getColor(this, R.color.tf_primary));
+        } else {
+            statusView.setText(Presence.formatStatus(this, otherUserDoc));
+            statusView.setTextColor(ContextCompat.getColor(this, R.color.tf_toolbar_subtitle));
+        }
+    }
+
+    private void onTyping(boolean hasText) {
+        if (!hasText) {
+            clearTyping();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastTypingWrite < TYPING_WRITE_MS) return;
+        lastTypingWrite = now;
+        chatRef.update(FieldPath.of("typing", user.getUid()), FieldValue.serverTimestamp());
+    }
+
+    private void clearTyping() {
+        if (lastTypingWrite == 0 || chatRef == null || user == null) return;
+        lastTypingWrite = 0;
+        chatRef.update(FieldPath.of("typing", user.getUid()), FieldValue.delete());
+    }
+
+    // ---- Message list ---------------------------------------------------------------------
+
+    /** Turns message documents into rows with date separators, grouping and ticks. */
+    @SuppressWarnings("unchecked")
     private void rebuildMessages() {
+        if (user == null) return;
+        String me = user.getUid();
         int oldCount = messages.size();
         List<Message> rows = new ArrayList<>();
         Calendar lastDay = null;
@@ -194,29 +384,45 @@ public class ChatActivity extends BaseActivity {
         int myMessagesFromEnd = 0;
         boolean[] readFlags = new boolean[messageDocs.size()];
         for (int i = messageDocs.size() - 1; i >= 0; i--) {
-            if (user.getUid().equals(messageDocs.get(i).getString("senderId"))) {
+            if (me.equals(messageDocs.get(i).getString("senderId"))) {
                 myMessagesFromEnd++;
                 readFlags[i] = myMessagesFromEnd > otherUnread;
             }
         }
+        lastMessageId = messageDocs.isEmpty() ? null : messageDocs.get(messageDocs.size() - 1).getId();
         int previousType = Message.DATE;
         for (int i = 0; i < messageDocs.size(); i++) {
             DocumentSnapshot doc = messageDocs.get(i);
             Date date = doc.getDate("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
             if (date == null) date = new Date();
+            if (clearedAt != null && !date.after(clearedAt)) continue;
+            List<String> deletedFor = (List<String>) doc.get("deletedFor");
+            if (deletedFor != null && deletedFor.contains(me)) continue;
+
             Calendar day = Calendar.getInstance();
             day.setTime(date);
             if (lastDay == null || !sameDay(lastDay, day)) {
-                rows.add(new Message(Message.DATE, formatDay(date), null, false, false));
+                rows.add(Message.date(formatDay(date)));
                 lastDay = day;
                 previousType = Message.DATE;
             }
-            boolean mine = user.getUid().equals(doc.getString("senderId"));
-            int type = mine ? Message.OUT : Message.IN;
+            boolean mine = me.equals(doc.getString("senderId"));
+            Message m = fromDoc(doc, mine ? Message.OUT : Message.IN, date);
+            if (mine) {
+                if (doc.getMetadata().hasPendingWrites()) {
+                    m.status = Message.PENDING;
+                } else if (readFlags[i]) {
+                    m.status = Message.READ;
+                } else if (deliveredToOther != null && !date.after(deliveredToOther)) {
+                    m.status = Message.DELIVERED;
+                } else {
+                    m.status = Message.SENT;
+                }
+            }
             // Like WhatsApp, only the first bubble of a run from the same sender gets a tail.
-            rows.add(new Message(type, doc.getString("text"),
-                    TIME_FORMAT.get().format(date), readFlags[i], type != previousType));
-            previousType = type;
+            m.firstInGroup = m.type != previousType;
+            previousType = m.type;
+            rows.add(m);
         }
         messages.clear();
         messages.addAll(rows);
@@ -226,48 +432,588 @@ public class ChatActivity extends BaseActivity {
         }
     }
 
-    /** The round button shows a mic, and turns into a send arrow while there is text to send. */
+    @SuppressWarnings("unchecked")
+    private static Message fromDoc(DocumentSnapshot doc, int type, Date date) {
+        Message m = new Message(type);
+        m.id = doc.getId();
+        m.senderId = doc.getString("senderId");
+        String kind = doc.getString("type");
+        m.kind = kind == null ? Message.TEXT : kind;
+        m.text = doc.getString("text");
+        m.time = TIME_FORMAT.get().format(date);
+        m.deleted = Boolean.TRUE.equals(doc.getBoolean("deleted"));
+        m.mediaId = doc.getString("mediaId");
+        m.width = intOf(doc.getLong("width"));
+        m.height = intOf(doc.getLong("height"));
+        Long duration = doc.getLong("durationMs");
+        m.durationMs = duration == null ? 0 : duration;
+        m.fileName = doc.getString("fileName");
+        Long size = doc.getLong("fileSize");
+        m.fileSize = size == null ? 0 : size;
+        m.mimeType = doc.getString("mimeType");
+        Map<String, Object> reply = (Map<String, Object>) doc.get("replyTo");
+        if (reply != null && reply.get("id") != null) {
+            m.replyId = String.valueOf(reply.get("id"));
+            m.replySenderId = reply.get("senderId") == null ? null : String.valueOf(reply.get("senderId"));
+            m.replyText = reply.get("text") == null ? "" : String.valueOf(reply.get("text"));
+        }
+        return m;
+    }
+
+    private static int intOf(@Nullable Long value) {
+        return value == null ? 0 : value.intValue();
+    }
+
+    // ---- Sending --------------------------------------------------------------------------
+
     private void updateSendButton(boolean hasText) {
         sendButton.setImageResource(hasText ? R.drawable.ic_send : R.drawable.ic_mic);
         sendButton.setContentDescription(getString(hasText ? R.string.send : R.string.record_voice));
+        cameraButton.setVisibility(hasText ? View.GONE : View.VISIBLE);
     }
 
-    /**
-     * Writes the message and updates the chat preview in one batch. The message shows
-     * up instantly from the local cache and syncs when the device is online.
-     */
-    private void sendMessage(String text) {
-        Map<String, Object> message = new HashMap<>();
-        message.put("senderId", user.getUid());
-        message.put("text", text);
-        message.put("createdAt", FieldValue.serverTimestamp());
+    /** Tap sends text; with an empty field, press and hold records a voice message. */
+    @SuppressLint("ClickableViewAccessibility")
+    private void setupSendButton() {
+        sendButton.setOnClickListener(v -> {
+            String text = input.getText().toString().trim();
+            if (!text.isEmpty()) sendText(text); // empty: the touch listener handled recording
+        });
+        int cancelDistance = dp(this, 120);
+        sendButton.setOnTouchListener((v, event) -> {
+            boolean hasText = !TextUtils.isEmpty(input.getText().toString().trim());
+            if (hasText && !recorder.isRecording()) return false; // normal click
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        micPermission.launch(Manifest.permission.RECORD_AUDIO);
+                        return true;
+                    }
+                    recordStartX = event.getRawX();
+                    startRecording();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (recorder.isRecording()) {
+                        float dx = event.getRawX() - recordStartX;
+                        View hint = findViewById(R.id.recording_hint);
+                        hint.setTranslationX(Math.min(0, dx / 2));
+                        if (dx < -cancelDistance) {
+                            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                            stopRecording(true);
+                        }
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (recorder.isRecording()) stopRecording(false);
+                    v.performClick();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    if (recorder.isRecording()) stopRecording(true);
+                    return true;
+                default:
+                    return true;
+            }
+        });
+    }
 
-        Map<String, Object> unread = new HashMap<>();
-        unread.put(otherUid, FieldValue.increment(1));
-        Map<String, Object> chat = new HashMap<>();
-        chat.put("members", membersFor(user.getUid(), otherUid));
-        chat.put("lastMessage", text);
-        chat.put("lastMessageAt", FieldValue.serverTimestamp());
-        chat.put("lastSenderId", user.getUid());
-        chat.put("unread", unread);
+    private void startRecording() {
+        VoicePlayer.release();
+        recordCancelled = false;
+        if (!recorder.start(this, () -> stopRecording(false))) {
+            Toast.makeText(this, R.string.error_recording, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        sendButton.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        sendButton.setScaleX(1.25f);
+        sendButton.setScaleY(1.25f);
+        findViewById(R.id.recording_hint).setTranslationX(0);
+        findViewById(R.id.recording_bar).setVisibility(View.VISIBLE);
+        findViewById(R.id.composer).setVisibility(View.INVISIBLE);
+        handler.post(recordingTick);
+    }
 
-        WriteBatch batch = db.batch();
-        batch.set(chatRef.collection(MESSAGES).document(), message);
-        batch.set(chatRef, chat, SetOptions.merge());
-        batch.commit().addOnFailureListener(e ->
-                Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+    private void stopRecording(boolean cancel) {
+        if (recordCancelled) return;
+        recordCancelled = cancel;
+        handler.removeCallbacks(recordingTick);
+        sendButton.setScaleX(1f);
+        sendButton.setScaleY(1f);
+        findViewById(R.id.recording_bar).setVisibility(View.GONE);
+        findViewById(R.id.composer).setVisibility(View.VISIBLE);
+        long duration = recorder.elapsedMs();
+        if (cancel) {
+            recorder.cancel();
+            return;
+        }
+        File file = recorder.stop();
+        if (file == null) {
+            Toast.makeText(this, R.string.hold_to_record, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        MediaRepository.IO.execute(() -> {
+            try {
+                byte[] bytes = MediaRepository.readFile(file);
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+                handler.post(() -> {
+                    Map<String, Object> fields = new HashMap<>();
+                    fields.put("type", Message.VOICE);
+                    fields.put("text", "");
+                    fields.put("durationMs", duration);
+                    commit(fields, getString(R.string.preview_voice, MediaRepository.formatDuration(duration)), bytes);
+                });
+            } catch (Exception e) {
+                handler.post(() -> Toast.makeText(this, R.string.error_recording, Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
+    private void sendText(String text) {
+        Map<String, Object> fields = new HashMap<>();
+        fields.put("type", Message.TEXT);
+        fields.put("text", text);
+        commit(fields, text, null);
         input.setText("");
     }
 
-    private void showComingSoon() {
-        Toast.makeText(this, R.string.coming_soon, Toast.LENGTH_SHORT).show();
+    /**
+     * Writes the message (and its media bytes, if any) and updates the chat preview in one
+     * batch. The message shows up instantly from the local cache and syncs when online.
+     */
+    private void commit(Map<String, Object> fields, String preview, @Nullable byte[] media) {
+        Map<String, Object> message = new HashMap<>(fields);
+        message.put("senderId", user.getUid());
+        message.put("createdAt", FieldValue.serverTimestamp());
+        if (replyingTo != null) {
+            Map<String, Object> reply = new HashMap<>();
+            reply.put("id", replyingTo.id);
+            reply.put("senderId", replyingTo.senderId);
+            reply.put("text", snippet(replyingTo));
+            message.put("replyTo", reply);
+        }
+
+        WriteBatch batch = db.batch();
+        if (media != null) {
+            DocumentReference mediaRef = chatRef.collection(MediaRepository.MEDIA).document();
+            Map<String, Object> blob = new HashMap<>();
+            blob.put("senderId", user.getUid());
+            blob.put("data", Blob.fromBytes(media));
+            blob.put("createdAt", FieldValue.serverTimestamp());
+            batch.set(mediaRef, blob);
+            message.put("mediaId", mediaRef.getId());
+            MediaRepository.putInCache(this, mediaRef.getId(), media);
+        }
+        batch.set(chatRef.collection(MESSAGES).document(), message);
+
+        Map<String, Object> unread = new HashMap<>();
+        unread.put(otherUid, FieldValue.increment(1));
+        Map<String, Object> typing = new HashMap<>();
+        typing.put(user.getUid(), FieldValue.delete());
+        Map<String, Object> chat = new HashMap<>();
+        chat.put("members", membersFor(user.getUid(), otherUid));
+        chat.put("lastMessage", preview);
+        chat.put("lastMessageAt", FieldValue.serverTimestamp());
+        chat.put("lastSenderId", user.getUid());
+        chat.put("unread", unread);
+        chat.put("typing", typing);
+        batch.set(chatRef, chat, SetOptions.merge());
+        batch.commit().addOnFailureListener(e ->
+                Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+        lastTypingWrite = 0;
+        cancelReply();
     }
 
-    private static String otherMember(String chatId, String myUid) {
-        String[] uids = chatId.split("_");
-        if (uids.length != 2) return myUid;
-        return uids[0].equals(myUid) ? uids[1] : uids[0];
+    /** One-line description of a message for replies and previews. */
+    private String snippet(Message m) {
+        String text = m.hasText() ? m.text : "";
+        String label;
+        switch (m.kind) {
+            case Message.IMAGE:
+                label = text.isEmpty() ? getString(R.string.preview_photo) : "📷 " + text;
+                break;
+            case Message.VOICE:
+                label = getString(R.string.preview_voice, MediaRepository.formatDuration(m.durationMs));
+                break;
+            case Message.FILE:
+                label = "📄 " + (m.fileName == null ? getString(R.string.attach_document) : m.fileName);
+                break;
+            default:
+                label = text;
+        }
+        return label.length() > REPLY_SNIPPET ? label.substring(0, REPLY_SNIPPET) + "…" : label;
     }
+
+    // ---- Attachments ----------------------------------------------------------------------
+
+    private void showAttachSheet() {
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_attach, (ViewGroup) null, false);
+        view.findViewById(R.id.attach_gallery).setOnClickListener(v -> {
+            sheet.dismiss();
+            pickImage.launch(new PickVisualMediaRequest.Builder()
+                    .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+        });
+        view.findViewById(R.id.attach_camera).setOnClickListener(v -> {
+            sheet.dismiss();
+            openCamera();
+        });
+        view.findViewById(R.id.attach_document).setOnClickListener(v -> {
+            sheet.dismiss();
+            pickDocument.launch(new String[]{"*/*"});
+        });
+        sheet.setContentView(view);
+        sheet.show();
+    }
+
+    private void openCamera() {
+        File dir = new File(getCacheDir(), "camera");
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        File file = new File(dir, "photo_" + System.currentTimeMillis() + ".jpg");
+        cameraUri = FileProvider.getUriForFile(this, getPackageName() + ".files", file);
+        try {
+            takePicture.launch(cameraUri);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.error_no_camera, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Compresses the picked photo, then asks for an optional caption before sending. */
+    private void prepareImage(Uri uri) {
+        Context app = getApplicationContext();
+        MediaRepository.IO.execute(() -> {
+            try {
+                MediaRepository.Image image = MediaRepository.compressImage(app, uri);
+                handler.post(() -> confirmImage(image));
+            } catch (Exception e) {
+                handler.post(() -> Toast.makeText(this, R.string.error_image, Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void confirmImage(MediaRepository.Image image) {
+        if (isFinishing()) return;
+        ImageView preview = new ImageView(this);
+        preview.setAdjustViewBounds(true);
+        preview.setMaxHeight(dp(this, 320));
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setImageBitmap(MediaRepository.decodeBytes(image.bytes, 1024));
+        TextInputLayout captionLayout = new TextInputLayout(this);
+        captionLayout.setHint(getString(R.string.add_caption));
+        TextInputEditText caption = new TextInputEditText(captionLayout.getContext());
+        caption.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        caption.setMaxLines(4);
+        caption.setText(input.getText());
+        captionLayout.addView(caption);
+
+        android.widget.LinearLayout container = new android.widget.LinearLayout(this);
+        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = dp(this, 20);
+        container.setPadding(pad, pad / 2, pad, 0);
+        container.addView(preview);
+        android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = pad / 2;
+        container.addView(captionLayout, params);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.send_photo)
+                .setView(container)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.send, (d, which) -> {
+                    String text = caption.getText() == null ? "" : caption.getText().toString().trim();
+                    Map<String, Object> fields = new HashMap<>();
+                    fields.put("type", Message.IMAGE);
+                    fields.put("text", text);
+                    fields.put("width", image.width);
+                    fields.put("height", image.height);
+                    commit(fields, text.isEmpty() ? getString(R.string.preview_photo) : "📷 " + text, image.bytes);
+                    input.setText("");
+                })
+                .show();
+    }
+
+    private void sendDocument(Uri uri) {
+        Context app = getApplicationContext();
+        String name = MediaRepository.displayName(app, uri);
+        String mime = getContentResolver().getType(uri);
+        MediaRepository.IO.execute(() -> {
+            try {
+                byte[] bytes = MediaRepository.readBytes(app, uri, MediaRepository.MAX_BYTES);
+                handler.post(() -> {
+                    Map<String, Object> fields = new HashMap<>();
+                    fields.put("type", Message.FILE);
+                    fields.put("text", "");
+                    fields.put("fileName", name);
+                    fields.put("fileSize", (long) bytes.length);
+                    fields.put("mimeType", mime == null ? "application/octet-stream" : mime);
+                    commit(fields, "📄 " + name, bytes);
+                });
+            } catch (MediaRepository.TooLargeException e) {
+                handler.post(() -> Toast.makeText(this, getString(R.string.error_file_too_large,
+                        MediaRepository.formatSize(MediaRepository.MAX_BYTES)), Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                handler.post(() -> Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    // ---- Emoji panel ----------------------------------------------------------------------
+
+    @Override
+    protected void onKeyboardInsets(int height) {
+        if (height > 0) {
+            keyboardHeight = height;
+            // The keyboard came back (e.g. the field was tapped): it replaces the emoji panel.
+            if (emojiPanel != null && emojiPanel.getVisibility() == View.VISIBLE) hideEmojiPanel(false);
+        }
+    }
+
+    private void toggleEmojiPanel() {
+        if (emojiPanel.getVisibility() == View.VISIBLE) {
+            hideEmojiPanel(true);
+        } else {
+            ViewGroup.LayoutParams params = emojiPanel.getLayoutParams();
+            params.height = keyboardHeight > 0 ? keyboardHeight : dp(this, 280);
+            emojiPanel.setLayoutParams(params);
+            emojiPanel.setVisibility(View.VISIBLE);
+            WindowCompat.getInsetsController(getWindow(), input).hide(WindowInsetsCompat.Type.ime());
+            emojiButton.setImageResource(R.drawable.ic_keyboard);
+            emojiButton.setContentDescription(getString(R.string.keyboard));
+            closeEmojiPanel.setEnabled(true);
+        }
+    }
+
+    private void hideEmojiPanel(boolean showKeyboard) {
+        if (emojiPanel.getVisibility() != View.VISIBLE) return;
+        emojiPanel.setVisibility(View.GONE);
+        emojiButton.setImageResource(R.drawable.ic_emoji);
+        emojiButton.setContentDescription(getString(R.string.emoji));
+        closeEmojiPanel.setEnabled(false);
+        if (showKeyboard) {
+            input.requestFocus();
+            WindowCompat.getInsetsController(getWindow(), input).show(WindowInsetsCompat.Type.ime());
+        }
+    }
+
+    // ---- Message actions ------------------------------------------------------------------
+
+    @Override
+    public void onMessageLongPress(Message m, View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+        popup.inflate(R.menu.menu_message);
+        popup.getMenu().findItem(R.id.message_reply).setVisible(!m.deleted);
+        popup.getMenu().findItem(R.id.message_copy).setVisible(!m.deleted && m.hasText());
+        popup.setOnMenuItemClickListener(item -> {
+            int id = item.getItemId();
+            if (id == R.id.message_reply) {
+                startReply(m);
+            } else if (id == R.id.message_copy) {
+                ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+                clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), m.text));
+                Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show();
+            } else if (id == R.id.message_delete) {
+                confirmDelete(m);
+            }
+            return true;
+        });
+        popup.show();
+    }
+
+    private void startReply(Message m) {
+        if (m.deleted || m.id == null) return;
+        replyingTo = m;
+        findViewById(R.id.reply_bar).setVisibility(View.VISIBLE);
+        ((TextView) findViewById(R.id.reply_bar_name)).setText(user.getUid().equals(m.senderId)
+                ? getString(R.string.notification_you) : otherName);
+        ((TextView) findViewById(R.id.reply_bar_text)).setText(snippet(m));
+        input.requestFocus();
+        if (emojiPanel.getVisibility() != View.VISIBLE) {
+            WindowCompat.getInsetsController(getWindow(), input).show(WindowInsetsCompat.Type.ime());
+        }
+    }
+
+    private void cancelReply() {
+        replyingTo = null;
+        findViewById(R.id.reply_bar).setVisibility(View.GONE);
+    }
+
+    private void confirmDelete(Message m) {
+        boolean mine = user.getUid().equals(m.senderId);
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.delete_message_title)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.delete_for_me, (d, w) -> deleteForMe(m));
+        if (mine && !m.deleted) {
+            dialog.setNeutralButton(R.string.delete_for_everyone, (d, w) -> deleteForEveryone(m));
+        }
+        dialog.show();
+    }
+
+    private void deleteForMe(Message m) {
+        chatRef.collection(MESSAGES).document(m.id)
+                .update("deletedFor", FieldValue.arrayUnion(user.getUid()))
+                .addOnFailureListener(e -> Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+    }
+
+    private void deleteForEveryone(Message m) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("deleted", true);
+        updates.put("text", "");
+        for (String field : new String[]{"mediaId", "replyTo", "width", "height", "durationMs",
+                "fileName", "fileSize", "mimeType"}) {
+            updates.put(field, FieldValue.delete());
+        }
+        WriteBatch batch = db.batch();
+        batch.update(chatRef.collection(MESSAGES).document(m.id), updates);
+        if (m.mediaId != null) batch.delete(chatRef.collection(MediaRepository.MEDIA).document(m.mediaId));
+        if (m.id.equals(lastMessageId)) batch.update(chatRef, "lastMessage", getString(R.string.message_deleted));
+        batch.commit().addOnFailureListener(e ->
+                Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+    }
+
+    /** Hides every message up to now for me only (the other person keeps theirs). */
+    static void confirmClearChat(BaseActivity activity, String chatId) {
+        FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+        if (me == null) return;
+        new MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.clear_chat)
+                .setMessage(R.string.clear_chat_confirm)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.clear_chat_action, (d, w) ->
+                        FirebaseFirestore.getInstance().collection(CHATS).document(chatId)
+                                .update(FieldPath.of("clearedAt", me.getUid()), FieldValue.serverTimestamp())
+                                .addOnFailureListener(e -> Toast.makeText(activity,
+                                        authErrorMessage(activity, e), Toast.LENGTH_LONG).show()))
+                .show();
+    }
+
+    @Override
+    public void onReplyQuoteClick(String messageId) {
+        int index = adapter.indexOf(messageId);
+        if (index < 0) {
+            Toast.makeText(this, R.string.reply_not_loaded, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        messageList.smoothScrollToPosition(index);
+    }
+
+    @Override
+    public void onImageClick(Message m) {
+        startActivity(new Intent(this, ImageViewerActivity.class)
+                .putExtra(ImageViewerActivity.EXTRA_CHAT_ID, chatId)
+                .putExtra(ImageViewerActivity.EXTRA_MEDIA_ID, m.mediaId));
+    }
+
+    @Override
+    public void onFileClick(Message m) {
+        Toast.makeText(this, R.string.opening_file, Toast.LENGTH_SHORT).show();
+        MediaRepository.load(this, chatId, m.mediaId, bytes -> {
+            if (bytes == null) {
+                Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
+                return;
+            }
+            File dir = new File(getCacheDir(), "shared/" + m.mediaId);
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            String name = m.fileName == null ? "file" : m.fileName.replace('/', '_');
+            File file = new File(dir, name);
+            MediaRepository.writeFile(file, bytes);
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".files", file);
+            Intent view = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, m.mimeType == null ? "*/*" : m.mimeType)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                startActivity(Intent.createChooser(view, name));
+            } catch (ActivityNotFoundException e) {
+                Toast.makeText(this, R.string.error_no_app, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    @Override
+    public void onVoiceClick(Message m) {
+        MediaRepository.load(this, chatId, m.mediaId, bytes -> {
+            if (bytes == null) {
+                Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
+                return;
+            }
+            VoicePlayer.toggle(m.mediaId, MediaRepository.cacheFile(this, m.mediaId));
+            onVoiceChanged(m.mediaId);
+        });
+    }
+
+    @Override
+    public void onVoiceChanged(String mediaId) {
+        int index = adapter.indexOfMedia(mediaId);
+        if (index >= 0) adapter.notifyItemChanged(index, MessageAdapter.PAYLOAD_VOICE);
+    }
+
+    /** Swipe a bubble to the right to reply to it; it springs back. */
+    private final class SwipeToReply extends ItemTouchHelper.SimpleCallback {
+        private final float trigger = dp(ChatActivity.this, 64);
+        private final float maxShift = dp(ChatActivity.this, 80);
+        private boolean armed;
+
+        SwipeToReply() {
+            super(0, ItemTouchHelper.RIGHT);
+        }
+
+        @Override
+        public int getSwipeDirs(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh) {
+            int position = vh.getAdapterPosition();
+            if (position == RecyclerView.NO_POSITION) return 0;
+            Message m = messages.get(position);
+            return m.type == Message.DATE || m.deleted ? 0 : ItemTouchHelper.RIGHT;
+        }
+
+        @Override
+        public boolean onMove(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh,
+                              @NonNull RecyclerView.ViewHolder target) {
+            return false;
+        }
+
+        @Override
+        public void onSwiped(@NonNull RecyclerView.ViewHolder vh, int direction) {
+            // Never reached: the threshold below can't be crossed.
+        }
+
+        @Override
+        public float getSwipeThreshold(@NonNull RecyclerView.ViewHolder vh) {
+            return Float.MAX_VALUE;
+        }
+
+        @Override
+        public float getSwipeEscapeVelocity(float defaultValue) {
+            return Float.MAX_VALUE;
+        }
+
+        @Override
+        public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh,
+                                float dX, float dY, int actionState, boolean active) {
+            float shift = Math.min(dX, maxShift);
+            if (active && shift >= trigger && !armed) {
+                armed = true;
+                vh.itemView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            }
+            super.onChildDraw(c, rv, vh, shift, dY, actionState, active);
+        }
+
+        @Override
+        public void clearView(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh) {
+            super.clearView(rv, vh);
+            if (armed) {
+                armed = false;
+                int position = vh.getAdapterPosition();
+                if (position != RecyclerView.NO_POSITION) startReply(messages.get(position));
+            }
+        }
+    }
+
+    // ---- Helpers --------------------------------------------------------------------------
 
     @SuppressWarnings("unchecked")
     private static long unreadCount(DocumentSnapshot chat, String uid) {
@@ -294,119 +1040,4 @@ public class ChatActivity extends BaseActivity {
 
     private static final ThreadLocal<SimpleDateFormat> TIME_FORMAT =
             ThreadLocal.withInitial(() -> new SimpleDateFormat("HH:mm", Locale.getDefault()));
-
-    static final class Message {
-        static final int DATE = 0;
-        static final int IN = 1;
-        static final int OUT = 2;
-
-        final int type;
-        final String text;
-        final String time;
-        final boolean read;
-        /** First message of a run from the same sender: drawn with a tail and extra spacing. */
-        final boolean firstInGroup;
-
-        Message(int type, String text, String time, boolean read, boolean firstInGroup) {
-            this.type = type;
-            this.text = text;
-            this.time = time;
-            this.read = read;
-            this.firstInGroup = firstInGroup;
-        }
-    }
-
-    /**
-     * Characters appended invisibly after the message text so its last line leaves room for
-     * the time (and ticks) overlaid in the bubble's bottom-right corner, as WhatsApp does.
-     */
-    private static CharSequence withMetaSpace(String text, String time, boolean withTicks) {
-        SpannableStringBuilder sb = new SpannableStringBuilder(text == null ? "" : text);
-        int start = sb.length();
-        sb.append("   ").append(time == null ? "" : time);
-        if (withTicks) sb.append("       ");
-        int end = sb.length();
-        sb.setSpan(new AbsoluteSizeSpan(11, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sb.setSpan(new ForegroundColorSpan(Color.TRANSPARENT), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        return sb;
-    }
-
-    private static final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
-        private final List<Message> messages;
-
-        MessageAdapter(List<Message> messages) {
-            this.messages = messages;
-        }
-
-        @Override
-        public int getItemViewType(int position) {
-            return messages.get(position).type;
-        }
-
-        @NonNull
-        @Override
-        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            int layout;
-            if (viewType == Message.DATE) {
-                layout = R.layout.item_message_date;
-            } else if (viewType == Message.OUT) {
-                layout = R.layout.item_message_out;
-            } else {
-                layout = R.layout.item_message_in;
-            }
-            return new Holder(LayoutInflater.from(parent.getContext()).inflate(layout, parent, false));
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull Holder h, int position) {
-            Message m = messages.get(position);
-            if (m.type == Message.DATE) {
-                h.text.setText(m.text);
-                return;
-            }
-            Context context = h.itemView.getContext();
-            boolean out = m.type == Message.OUT;
-            h.text.setText(withMetaSpace(m.text, m.time, out));
-            h.time.setText(m.time);
-            if (h.bubble != null) {
-                int background = out
-                        ? (m.firstInGroup ? R.drawable.bg_bubble_out_tail : R.drawable.bg_bubble_out)
-                        : (m.firstInGroup ? R.drawable.bg_bubble_in_tail : R.drawable.bg_bubble_in);
-                // setBackgroundResource resets padding on some API levels, so keep it.
-                int l = h.bubble.getPaddingLeft(), t = h.bubble.getPaddingTop();
-                int r = h.bubble.getPaddingRight(), b = h.bubble.getPaddingBottom();
-                h.bubble.setBackgroundResource(background);
-                h.bubble.setPadding(l, t, r, b);
-            }
-            float density = context.getResources().getDisplayMetrics().density;
-            int top = Math.round((m.firstInGroup ? 8 : 2) * density);
-            h.itemView.setPadding(h.itemView.getPaddingLeft(), top,
-                    h.itemView.getPaddingRight(), h.itemView.getPaddingBottom());
-            if (h.status != null) {
-                h.status.setImageResource(m.read ? R.drawable.ic_done_all : R.drawable.ic_check);
-                ImageViewCompat.setImageTintList(h.status, ColorStateList.valueOf(ContextCompat.getColor(
-                        context, m.read ? R.color.tf_read_check : R.color.tf_bubble_out_meta)));
-            }
-        }
-
-        @Override
-        public int getItemCount() {
-            return messages.size();
-        }
-
-        static final class Holder extends RecyclerView.ViewHolder {
-            final TextView text;
-            final TextView time;
-            final ImageView status;
-            final View bubble;
-
-            Holder(View v) {
-                super(v);
-                bubble = v.findViewById(R.id.bubble);
-                text = v.findViewById(R.id.message_text);
-                time = v.findViewById(R.id.message_time);
-                status = v.findViewById(R.id.message_status);
-            }
-        }
-    }
 }

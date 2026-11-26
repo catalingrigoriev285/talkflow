@@ -31,5 +31,6 @@
     <color name="tf_date_pill">#FFFFFF</color>
     <color name="tf_date_pill_text">#54656F</color>
     <color name="tf_input_bar">#00000000</color>
+    <color name="tf_quote_bg">#12000000</color>
     <color name="tf_input_field">#FFFFFF</color>
 </resources>

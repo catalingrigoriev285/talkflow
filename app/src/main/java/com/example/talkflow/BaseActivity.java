@@ -4,12 +4,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.text.InputType;
+import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -17,6 +21,9 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
@@ -25,6 +32,7 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
@@ -39,14 +47,20 @@ import java.util.Map;
 
 /**
  * Shared base for every Talkflow screen: edge-to-edge window insets,
- * Telegram-style colored initials avatars and Firebase helpers.
+ * colored initials avatars and Firebase helpers.
  *
  * Firestore layout:
  * <pre>
- * users/{uid}                    name, email (lowercase), phone, createdAt
+ * users/{uid}                    name, email (lowercase), phone, bio, photoVersion,
+ *                                online, lastSeen, createdAt
+ * avatars/{uid}                  data (JPEG bytes), updatedAt
  * chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessage,
- *                                lastMessageAt, lastSenderId, unread {uid: count}
- * chats/{chatId}/messages/{id}   senderId, text, createdAt
+ *                                lastMessageAt, lastSenderId, unread {uid: count},
+ *                                typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts}
+ * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file), text,
+ *                                mediaId, width, height, durationMs, fileName, fileSize,
+ *                                mimeType, replyTo {id, senderId, text}, deleted, deletedFor [uid]
+ * chats/{chatId}/media/{id}      senderId, data (bytes), createdAt
  * </pre>
  */
 public abstract class BaseActivity extends AppCompatActivity {
@@ -84,6 +98,7 @@ public abstract class BaseActivity extends AppCompatActivity {
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
             v.setPadding(bars.left, 0, bars.right, 0);
+            onKeyboardInsets(Math.max(0, ime.bottom - bars.bottom));
             if (topView != null) {
                 topView.setPadding(topView.getPaddingLeft(), topPadding + bars.top,
                         topView.getPaddingRight(), topView.getPaddingBottom());
@@ -94,6 +109,10 @@ public abstract class BaseActivity extends AppCompatActivity {
             }
             return insets;
         });
+    }
+
+    /** Keyboard height in pixels (0 when hidden), reported on every insets change. */
+    protected void onKeyboardInsets(int keyboardHeight) {
     }
 
     protected boolean isNightMode() {
@@ -196,6 +215,108 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     static boolean isYesterday(long millis) {
         return DateUtils.isToday(millis + DateUtils.DAY_IN_MILLIS);
+    }
+
+    /** Asks for a friend's email, finds their account and opens (or creates) the chat. */
+    protected void showNewChatDialog() {
+        FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+        if (me == null) return;
+        TextInputLayout layout = new TextInputLayout(this);
+        layout.setHint(getString(R.string.new_chat_hint));
+        TextInputEditText input = new TextInputEditText(layout.getContext());
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        input.setSingleLine(true);
+        layout.addView(input);
+        FrameLayout container = new FrameLayout(this);
+        int pad = Math.round(24 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad / 3, pad, 0);
+        container.addView(layout);
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.new_chat)
+                .setView(container)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.start_chat, null)
+                .create();
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String email = input.getText() == null ? ""
+                    : input.getText().toString().trim().toLowerCase(Locale.ROOT);
+            if (email.isEmpty()) {
+                layout.setError(getString(R.string.error_required));
+            } else if (email.equalsIgnoreCase(me.getEmail())) {
+                layout.setError(getString(R.string.cant_chat_with_self));
+            } else {
+                layout.setError(null);
+                startChatWith(me, email, dialog, layout);
+            }
+        }));
+        dialog.show();
+    }
+
+    private void startChatWith(FirebaseUser me, String email, AlertDialog dialog, TextInputLayout layout) {
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db.collection(USERS).whereEqualTo("email", email).limit(1).get()
+                .addOnSuccessListener(result -> {
+                    if (result.isEmpty()) {
+                        layout.setError(getString(R.string.user_not_found));
+                        return;
+                    }
+                    DocumentSnapshot other = result.getDocuments().get(0);
+                    String otherName = other.getString("name");
+                    if (TextUtils.isEmpty(otherName)) otherName = email;
+                    String chatId = chatIdFor(me.getUid(), other.getId());
+
+                    Map<String, Object> names = new HashMap<>();
+                    names.put(me.getUid(), myName(me));
+                    names.put(other.getId(), otherName);
+                    Map<String, Object> chat = new HashMap<>();
+                    chat.put("members", membersFor(me.getUid(), other.getId()));
+                    chat.put("names", names);
+                    // Merge so an existing chat keeps its messages and counters.
+                    db.collection(CHATS).document(chatId).set(chat, SetOptions.merge())
+                            .addOnFailureListener(e ->
+                                    Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+
+                    dialog.dismiss();
+                    openChat(chatId, otherName);
+                })
+                .addOnFailureListener(e -> layout.setError(authErrorMessage(this, e)));
+    }
+
+    /** The name other people see for me: the profile name kept in Firebase Auth, or the email. */
+    static String myName(FirebaseUser me) {
+        String name = me.getDisplayName();
+        return TextUtils.isEmpty(name) ? String.valueOf(me.getEmail()) : name;
+    }
+
+    protected void openChat(String chatId, String name) {
+        Intent intent = new Intent(this, ChatActivity.class);
+        intent.putExtra(ChatActivity.EXTRA_CHAT_ID, chatId);
+        intent.putExtra(ChatActivity.EXTRA_NAME, name);
+        startActivity(intent);
+    }
+
+    /** Opens the share sheet with an invitation to Talkflow. */
+    protected void inviteFriends() {
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, getString(R.string.invite_text));
+        startActivity(Intent.createChooser(send, getString(R.string.nav_invite)));
+    }
+
+    protected void showComingSoon() {
+        Toast.makeText(this, R.string.coming_soon, Toast.LENGTH_SHORT).show();
+    }
+
+    /** The other member of a two-person chat id ("uidA_uidB"). */
+    static String otherMember(String chatId, String myUid) {
+        String[] uids = chatId.split("_");
+        if (uids.length != 2) return myUid;
+        return uids[0].equals(myUid) ? uids[1] : uids[0];
+    }
+
+    static int dp(Context context, float value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
     /** Shows the user's initials on a circle colored consistently from their name. */

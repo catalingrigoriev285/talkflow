@@ -27,6 +27,7 @@ public class NotificationSettingsActivity extends BaseActivity {
     private static final String KEY_SOUND = "sound";
     private static final String KEY_VIBRATE = "vibrate";
     private static final String KEY_PERMISSION_ASKED = "permission_asked";
+    private static final String KEY_INSTANT = "instant";
 
     private final ActivityResultLauncher<String> permissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -52,6 +53,18 @@ public class NotificationSettingsActivity extends BaseActivity {
         bindSwitch(R.id.row_sound, R.id.switch_sound, KEY_SOUND);
         bindSwitch(R.id.row_vibrate, R.id.switch_vibrate, KEY_VIBRATE);
         updateDependentRows();
+
+        MaterialSwitch instantSwitch = findViewById(R.id.switch_instant);
+        instantSwitch.setChecked(instant(this));
+        instantSwitch.setOnCheckedChangeListener((button, checked) -> {
+            prefs(this).edit().putBoolean(KEY_INSTANT, checked).apply();
+            if (checked) {
+                MessageSyncService.startIfEnabled(this);
+            } else {
+                MessageSyncService.stop(this);
+            }
+        });
+        findViewById(R.id.row_instant).setOnClickListener(v -> instantSwitch.toggle());
 
         findViewById(R.id.row_system_settings).setOnClickListener(v -> openSystemSettings());
         findViewById(R.id.permission_warning).setOnClickListener(v -> allowNotifications());
@@ -139,6 +152,11 @@ public class NotificationSettingsActivity extends BaseActivity {
 
     static boolean vibrate(Context context) {
         return prefs(context).getBoolean(KEY_VIBRATE, true);
+    }
+
+    /** "Instant notifications": keep a live connection through {@link MessageSyncService}. Off by default. */
+    static boolean instant(Context context) {
+        return prefs(context).getBoolean(KEY_INSTANT, false);
     }
 
     static boolean permissionAlreadyAsked(Context context) {

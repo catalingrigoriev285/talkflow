@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Outgoing message. Top padding and the bubble background (with or without a tail)
-     are set by ChatActivity depending on whether the message starts a run. -->
+     are set by MessageAdapter depending on whether the message starts a run. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -16,30 +16,24 @@
         android:layout_height="wrap_content"
         android:layout_gravity="end"
         android:background="@drawable/bg_bubble_out_tail"
-        android:minWidth="80dp"
-        android:paddingStart="9dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="17dp"
-        android:paddingBottom="6dp">
+        android:minWidth="88dp"
+        android:paddingStart="3dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="11dp"
+        android:paddingBottom="3dp">
 
-        <TextView
-            android:id="@+id/message_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:autoLink="web"
-            android:lineSpacingExtra="1dp"
-            android:textColor="@color/tf_text_primary"
-            android:textColorLink="@color/tf_primary"
-            android:textSize="16sp"
-            tools:text="Almost done with the templates!" />
+        <include layout="@layout/message_content" />
 
         <LinearLayout
+            android:id="@+id/meta"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
-            android:layout_marginBottom="-2dp"
+            android:layout_marginEnd="4dp"
+            android:layout_marginBottom="3dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingHorizontal="3dp">
 
             <TextView
                 android:id="@+id/message_time"

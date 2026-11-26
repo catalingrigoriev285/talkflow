@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Attach menu: Gallery, Camera, Document. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:paddingTop="20dp"
+    android:paddingBottom="28dp">
+
+    <LinearLayout
+        android:id="@+id/attach_gallery"
+        style="@style/Talkflow.AttachOption">
+
+        <ImageView
+            style="@style/Talkflow.AttachIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_image" />
+
+        <TextView
+            style="@style/Talkflow.InfoActionLabel"
+            android:text="@string/attach_gallery" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/attach_camera"
+        style="@style/Talkflow.AttachOption">
+
+        <ImageView
+            style="@style/Talkflow.AttachIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_camera" />
+
+        <TextView
+            style="@style/Talkflow.InfoActionLabel"
+            android:text="@string/attach_camera" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/attach_document"
+        style="@style/Talkflow.AttachOption">
+
+        <ImageView
+            style="@style/Talkflow.AttachIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_file" />
+
+        <TextView
+            style="@style/Talkflow.InfoActionLabel"
+            android:text="@string/attach_document" />
+    </LinearLayout>
+</LinearLayout>

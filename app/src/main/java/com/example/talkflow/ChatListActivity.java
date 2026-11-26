@@ -7,12 +7,13 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.InputType;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -21,7 +22,8 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
+import androidx.annotation.Nullable;
+import androidx.appcompat.widget.SearchView;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.GravityCompat;
@@ -32,33 +34,47 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.navigation.NavigationView;
-import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
-import com.google.firebase.firestore.SetOptions;
 
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 public class ChatListActivity extends BaseActivity {
 
+    /** How long a "typing" mark stays valid after the other person's last keystroke. */
+    static final long TYPING_FRESH_MS = 6_000;
+
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private final List<Chat> allChats = new ArrayList<>();
     private final List<Chat> chats = new ArrayList<>();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable typingRefresh = new Runnable() {
+        @Override
+        public void run() {
+            // "typing…" expires without a new snapshot, so redraw while anyone has a mark.
+            for (Chat chat : chats) {
+                if (chat.otherTyping != null) {
+                    adapter.notifyDataSetChanged();
+                    break;
+                }
+            }
+            handler.postDelayed(this, 3_000);
+        }
+    };
 
     private FirebaseUser user;
     private String myName;
+    private String query = "";
     private DrawerLayout drawerLayout;
     private ChatAdapter adapter;
-    private View emptyView;
+    private TextView emptyView;
     private ListenerRegistration chatsListener;
     private ListenerRegistration profileListener;
     private final ActivityResultLauncher<String> notificationPermission =
@@ -77,22 +93,41 @@ public class ChatListActivity extends BaseActivity {
         drawerLayout = findViewById(R.id.drawer_layout);
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setNavigationOnClickListener(v -> drawerLayout.openDrawer(GravityCompat.START));
-        toolbar.setOnMenuItemClickListener(item -> {
-            showComingSoon();
-            return true;
-        });
+        setupSearch(toolbar.getMenu().findItem(R.id.action_search));
 
         setupDrawer();
 
         emptyView = findViewById(R.id.empty_view);
-        adapter = new ChatAdapter(chats, chat -> openChat(chat.id, chat.name));
+        adapter = new ChatAdapter(chats, user.getUid(), chat -> openChat(chat.id, chat.name));
         RecyclerView list = findViewById(R.id.chat_list);
         list.setAdapter(adapter);
 
-        findViewById(R.id.new_message_fab).setOnClickListener(v -> showNewChatDialog());
+        findViewById(R.id.new_message_fab).setOnClickListener(v ->
+                startActivity(new Intent(this, ContactsActivity.class)));
 
         TalkflowMessagingService.registerDevice();
         maybeAskNotificationPermission();
+    }
+
+    private void setupSearch(MenuItem item) {
+        SearchView searchView = (SearchView) item.getActionView();
+        if (searchView == null) return;
+        searchView.setQueryHint(getString(R.string.search_hint));
+        searchView.setMaxWidth(Integer.MAX_VALUE);
+        searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+            @Override
+            public boolean onQueryTextSubmit(String text) {
+                searchView.clearFocus();
+                return true;
+            }
+
+            @Override
+            public boolean onQueryTextChange(String text) {
+                query = text == null ? "" : text.trim().toLowerCase(Locale.getDefault());
+                applyFilter();
+                return true;
+            }
+        });
     }
 
     /** Android 13+ needs permission to show notifications; ask once, after login. */
@@ -109,13 +144,17 @@ public class ChatListActivity extends BaseActivity {
     protected void onStart() {
         super.onStart();
         if (user == null) return;
+        MessageNotifier.chatListVisible = true;
         ensureProfile(user);
         listenToChats();
         listenToProfile();
+        handler.postDelayed(typingRefresh, 3_000);
     }
 
     @Override
     protected void onStop() {
+        MessageNotifier.chatListVisible = false;
+        handler.removeCallbacks(typingRefresh);
         if (chatsListener != null) chatsListener.remove();
         if (profileListener != null) profileListener.remove();
         super.onStop();
@@ -135,14 +174,29 @@ public class ChatListActivity extends BaseActivity {
                         return;
                     }
                     if (snapshot == null) return;
-                    chats.clear();
+                    allChats.clear();
                     for (DocumentSnapshot doc : snapshot.getDocuments()) {
-                        chats.add(Chat.from(doc, uid));
+                        allChats.add(Chat.from(doc, uid));
                     }
-                    chats.sort((a, b) -> Long.compare(b.sortKey(), a.sortKey()));
-                    adapter.notifyDataSetChanged();
-                    emptyView.setVisibility(chats.isEmpty() ? View.VISIBLE : View.GONE);
+                    allChats.sort((a, b) -> Long.compare(b.sortKey(), a.sortKey()));
+                    applyFilter(); // delivered receipts come from MessageNotifier's app-wide watcher
                 });
+    }
+
+    private void applyFilter() {
+        chats.clear();
+        for (Chat chat : allChats) {
+            if (query.isEmpty()
+                    || chat.name.toLowerCase(Locale.getDefault()).contains(query)
+                    || (chat.lastMessage != null
+                    && chat.lastMessage.toLowerCase(Locale.getDefault()).contains(query))) {
+                chats.add(chat);
+            }
+        }
+        adapter.notifyDataSetChanged();
+        boolean empty = chats.isEmpty();
+        emptyView.setText(query.isEmpty() ? R.string.no_chats : R.string.no_search_results);
+        emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
     }
 
     private void listenToProfile() {
@@ -150,6 +204,7 @@ public class ChatListActivity extends BaseActivity {
                 .addSnapshotListener((doc, e) -> {
                     if (doc != null && doc.exists() && !TextUtils.isEmpty(doc.getString("name"))) {
                         myName = doc.getString("name");
+                        AvatarLoader.noteVersion(user.getUid(), doc.getLong("photoVersion"));
                         bindDrawerHeader();
                     }
                 });
@@ -159,8 +214,13 @@ public class ChatListActivity extends BaseActivity {
         NavigationView navView = findViewById(R.id.nav_view);
         navView.setNavigationItemSelectedListener(item -> {
             drawerLayout.closeDrawer(GravityCompat.START);
-            if (item.getItemId() == R.id.nav_settings) {
+            int id = item.getItemId();
+            if (id == R.id.nav_settings) {
                 startActivity(new Intent(this, SettingsActivity.class));
+            } else if (id == R.id.nav_contacts) {
+                startActivity(new Intent(this, ContactsActivity.class));
+            } else if (id == R.id.nav_invite) {
+                inviteFriends();
             } else {
                 showComingSoon();
             }
@@ -171,6 +231,10 @@ public class ChatListActivity extends BaseActivity {
         bindDrawerHeader();
         header.findViewById(R.id.night_mode_toggle).setOnClickListener(v ->
                 SettingsActivity.setNightMode(this, !isNightMode()));
+        header.setOnClickListener(v -> {
+            drawerLayout.closeDrawer(GravityCompat.START);
+            startActivity(new Intent(this, SettingsActivity.class));
+        });
         // Keep the header content below the status bar while its color extends behind it.
         final int headerTop = header.getPaddingTop();
         ViewCompat.setOnApplyWindowInsetsListener(header, (v, insets) -> {
@@ -202,114 +266,50 @@ public class ChatListActivity extends BaseActivity {
     private void bindDrawerHeader() {
         View header = ((NavigationView) findViewById(R.id.nav_view)).getHeaderView(0);
         String name = TextUtils.isEmpty(myName) ? user.getEmail() : myName;
-        bindAvatar(header.findViewById(R.id.header_avatar), name);
+        AvatarLoader.bind(header.findViewById(R.id.header_avatar), user.getUid(), name);
         ((TextView) header.findViewById(R.id.header_name)).setText(name);
         ((TextView) header.findViewById(R.id.header_email)).setText(user.getEmail());
     }
 
-    /** Asks for a friend's email, finds their account and opens (or creates) the chat. */
-    private void showNewChatDialog() {
-        TextInputLayout layout = new TextInputLayout(this);
-        layout.setHint(getString(R.string.new_chat_hint));
-        TextInputEditText input = new TextInputEditText(layout.getContext());
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        input.setSingleLine(true);
-        layout.addView(input);
-        FrameLayout container = new FrameLayout(this);
-        int pad = Math.round(24 * getResources().getDisplayMetrics().density);
-        container.setPadding(pad, pad / 3, pad, 0);
-        container.addView(layout);
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.new_message)
-                .setView(container)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.start_chat, null)
-                .create();
-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String email = input.getText() == null ? ""
-                    : input.getText().toString().trim().toLowerCase(Locale.ROOT);
-            if (email.isEmpty()) {
-                layout.setError(getString(R.string.error_required));
-            } else if (email.equalsIgnoreCase(user.getEmail())) {
-                layout.setError(getString(R.string.cant_chat_with_self));
-            } else {
-                layout.setError(null);
-                startChatWith(email, dialog, layout);
-            }
-        }));
-        dialog.show();
-    }
-
-    private void startChatWith(String email, AlertDialog dialog, TextInputLayout layout) {
-        db.collection(USERS).whereEqualTo("email", email).limit(1).get()
-                .addOnSuccessListener(result -> {
-                    if (result.isEmpty()) {
-                        layout.setError(getString(R.string.user_not_found));
-                        return;
-                    }
-                    DocumentSnapshot other = result.getDocuments().get(0);
-                    String otherName = other.getString("name");
-                    if (TextUtils.isEmpty(otherName)) otherName = email;
-                    String chatId = chatIdFor(user.getUid(), other.getId());
-
-                    Map<String, Object> names = new HashMap<>();
-                    names.put(user.getUid(), TextUtils.isEmpty(myName) ? user.getEmail() : myName);
-                    names.put(other.getId(), otherName);
-                    Map<String, Object> chat = new HashMap<>();
-                    chat.put("members", membersFor(user.getUid(), other.getId()));
-                    chat.put("names", names);
-                    // Merge so an existing chat keeps its messages and counters.
-                    db.collection(CHATS).document(chatId).set(chat, SetOptions.merge())
-                            .addOnFailureListener(e ->
-                                    Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
-
-                    dialog.dismiss();
-                    openChat(chatId, otherName);
-                })
-                .addOnFailureListener(e -> layout.setError(authErrorMessage(this, e)));
-    }
-
-    private void openChat(String chatId, String name) {
-        Intent intent = new Intent(this, ChatActivity.class);
-        intent.putExtra(ChatActivity.EXTRA_CHAT_ID, chatId);
-        intent.putExtra(ChatActivity.EXTRA_NAME, name);
-        startActivity(intent);
-    }
-
-    private void showComingSoon() {
-        Toast.makeText(this, R.string.coming_soon, Toast.LENGTH_SHORT).show();
-    }
-
     static final class Chat {
         String id;
+        String otherUid;
         String name;
         String lastMessage;
         Date lastAt;
+        @Nullable
+        Date otherTyping;
         long unread;
         boolean fromMe;
         boolean readByOther;
+        boolean deliveredToOther;
 
         /** Builds a row from a chats/{id} document as seen by {@code myUid}. */
         @SuppressWarnings("unchecked")
         static Chat from(DocumentSnapshot doc, String myUid) {
             Chat c = new Chat();
             c.id = doc.getId();
-            String otherUid = myUid;
-            List<String> members = (List<String>) doc.get("members");
-            if (members != null) {
-                for (String m : members) if (!m.equals(myUid)) otherUid = m;
-            }
+            c.otherUid = otherMember(c.id, myUid);
             Map<String, Object> names = (Map<String, Object>) doc.get("names");
-            Object name = names == null ? null : names.get(otherUid);
+            Object name = names == null ? null : names.get(c.otherUid);
             c.name = name == null ? "Talkflow user" : name.toString();
             c.lastMessage = doc.getString("lastMessage");
             c.lastAt = doc.getDate("lastMessageAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
             c.fromMe = myUid.equals(doc.getString("lastSenderId"));
             Map<String, Object> unread = (Map<String, Object>) doc.get("unread");
             c.unread = count(unread, myUid);
-            c.readByOther = count(unread, otherUid) == 0;
+            c.readByOther = count(unread, c.otherUid) == 0;
+            Date delivered = doc.getDate("delivered." + c.otherUid,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
+            c.deliveredToOther = delivered != null && c.lastAt != null && !delivered.before(c.lastAt);
+            c.otherTyping = doc.getDate("typing." + c.otherUid,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
             return c;
+        }
+
+        boolean isTyping() {
+            return otherTyping != null
+                    && Math.abs(System.currentTimeMillis() - otherTyping.getTime()) < TYPING_FRESH_MS;
         }
 
         private static long count(Map<String, Object> unread, String uid) {
@@ -328,10 +328,12 @@ public class ChatListActivity extends BaseActivity {
 
     private static final class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.Holder> {
         private final List<Chat> chats;
+        private final String myUid;
         private final OnChatClickListener listener;
 
-        ChatAdapter(List<Chat> chats, OnChatClickListener listener) {
+        ChatAdapter(List<Chat> chats, String myUid, OnChatClickListener listener) {
             this.chats = chats;
+            this.myUid = myUid;
             this.listener = listener;
         }
 
@@ -345,16 +347,25 @@ public class ChatListActivity extends BaseActivity {
         @Override
         public void onBindViewHolder(@NonNull Holder h, int position) {
             Chat chat = chats.get(position);
-            bindAvatar(h.avatar, chat.name);
-            h.name.setText(chat.name);
-            h.message.setText(chat.lastMessage == null ? "" : chat.lastMessage);
             Context context = h.itemView.getContext();
+            AvatarLoader.bind(h.avatar, chat.otherUid.equals(myUid) ? null : chat.otherUid, chat.name);
+            h.name.setText(chat.name);
             h.time.setText(formatChatTime(context, chat.lastAt));
-            h.onlineDot.setVisibility(View.GONE); // presence needs Realtime Database; not wired yet
-            h.readStatus.setVisibility(chat.fromMe ? View.VISIBLE : View.GONE);
-            h.readStatus.setImageResource(chat.readByOther ? R.drawable.ic_done_all : R.drawable.ic_check);
-            ImageViewCompat.setImageTintList(h.readStatus, ColorStateList.valueOf(ContextCompat.getColor(
-                    context, chat.readByOther ? R.color.tf_read_check : R.color.tf_text_secondary)));
+            h.onlineDot.setVisibility(View.GONE);
+
+            if (chat.isTyping()) {
+                h.message.setText(R.string.status_typing);
+                h.message.setTextColor(ContextCompat.getColor(context, R.color.tf_primary));
+                h.readStatus.setVisibility(View.GONE);
+            } else {
+                h.message.setText(chat.lastMessage == null ? "" : chat.lastMessage);
+                h.message.setTextColor(ContextCompat.getColor(context, R.color.tf_text_secondary));
+                h.readStatus.setVisibility(chat.fromMe && chat.lastMessage != null ? View.VISIBLE : View.GONE);
+                boolean doubleTick = chat.readByOther || chat.deliveredToOther;
+                h.readStatus.setImageResource(doubleTick ? R.drawable.ic_done_all : R.drawable.ic_check);
+                ImageViewCompat.setImageTintList(h.readStatus, ColorStateList.valueOf(ContextCompat.getColor(
+                        context, chat.readByOther ? R.color.tf_read_check : R.color.tf_text_secondary)));
+            }
             // WhatsApp highlights the time of chats with unread messages in the accent color.
             h.time.setTextColor(ContextCompat.getColor(
                     context, chat.unread > 0 ? R.color.tf_primary : R.color.tf_text_secondary));

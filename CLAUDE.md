@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Talkflow is a Telegram-style one-to-one chat app: a native Android client (Java, XML layouts, no Kotlin/Compose) on Firebase Auth + Firestore, plus one Cloud Function that sends push notifications. Firebase project: `talkflow-158c6` (`.firebaserc`).
+Talkflow is a WhatsApp-style one-to-one chat app (blue accent instead of green): a native Android client (Java, XML layouts, no Kotlin/Compose) on Firebase Auth + Firestore. Firebase project: `talkflow-158c6` (`.firebaserc`).
+
+The project is on the free **Spark** plan: no Cloud Functions and no Cloud Storage. So the app delivers its own notifications (see "Notifications") and stores media as bytes in Firestore. `functions/index.js` still exists but is not deployed; it would only work on Blaze.
 
 ## Commands
 
@@ -18,7 +20,7 @@ Android (from repo root):
 ./gradlew connectedAndroidTest          # instrumented tests (needs a device/emulator)
 ```
 
-Firebase (needs the Firebase CLI; functions require the Blaze plan):
+Firebase (needs the Firebase CLI; rules deploy on Spark, functions require the Blaze plan):
 
 ```sh
 firebase deploy --only firestore:rules
@@ -37,34 +39,47 @@ Build setup: AGP 9.x with version catalog (`gradle/libs.versions.toml`), `compil
 Plain Activities, no ViewModel/DI/Fragments. Each screen talks to Firebase directly via `FirebaseFirestore.getInstance()` and real-time `addSnapshotListener`s.
 
 - `BaseActivity` is the shared base for all screens except the splash `MainActivity`. It holds collection-name constants, the Firestore schema (documented in its class Javadoc), `requireUser()` (redirects to login if signed out), `ensureProfile()` (repairs/creates `users/{uid}`), edge-to-edge inset handling (`setupEdgeToEdge`), error-message mapping (`authErrorMessage`), and initials-avatar helpers reused by notifications.
-- Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity`; `SettingsActivity` → `NotificationSettingsActivity`. Post-auth transitions use `openClearingTask()` to reset the back stack.
+- `BaseActivity` also holds the shared new-chat-by-email dialog (`showNewChatDialog`), `openChat`, `inviteFriends`, `otherMember`, and an `onKeyboardInsets` hook (used for the emoji panel height).
+- Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity` → `ContactInfoActivity`; `ChatListActivity` → `ContactsActivity` (FAB and drawer); `SettingsActivity` (profile editing) → `NotificationSettingsActivity`; `ImageViewerActivity` for full-screen photos. Post-auth transitions use `openClearingTask()` to reset the back stack.
+- `TalkflowApp` (Application) applies night mode and starts `Presence`, `MessageNotifier`'s watcher, `MessageCheckWorker` and (if enabled) `MessageSyncService`.
+- `ChatActivity` renders through `MessageAdapter` (view types DATE/IN/OUT; one bubble layout with optional reply quote, image, voice, file and text parts from `message_content.xml`). Long-press menu: reply/copy/delete; swipe right to reply.
+- Helpers: `Presence` (online/last seen heartbeat), `AvatarLoader` (profile photos, memory + disk cache), `MediaRepository` (compress, cache, load media bytes), `VoiceRecorder`/`VoicePlayer`.
 - Local preferences are `SharedPreferences` accessed through static helpers on the owning activity (`SettingsActivity.applySavedNightMode`, `NotificationSettingsActivity.isEnabled/showPreview/sound/vibrate`), called from other classes.
 
 ### Firestore data model and invariants
 
 ```
-users/{uid}                    name, email (lowercase), phone, createdAt
+users/{uid}                    name, email (lowercase), phone, bio, photoVersion, online, lastSeen, createdAt
+avatars/{uid}                  data (JPEG bytes ≤ 200 KB), updatedAt
 chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessage,
-                               lastMessageAt, lastSenderId, unread {uid: count}
-chats/{chatId}/messages/{id}   senderId, text, createdAt
-fcmTokens/{uid}                tokens [fcm token, ...]
+                               lastMessageAt, lastSenderId, unread {uid: count},
+                               typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts}
+chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file), text,
+                               mediaId, width, height, durationMs, fileName, fileSize, mimeType,
+                               replyTo {id, senderId, text}, deleted, deletedFor [uid]
+chats/{chatId}/media/{id}      senderId, data (bytes ≤ 950 000), createdAt
+fcmTokens/{uid}                tokens [fcm token, ...]   (only used with the Cloud Function)
 ```
 
 Client code and `firestore.rules` depend on each other; change them together:
 - **Chat id = the two uids sorted and joined with `_`** (`BaseActivity.chatIdFor`/`membersFor`). Rules derive membership by splitting the id and require `members` to be in that sorted order.
 - Users find each other by querying `users` on the lowercase `email`; rules require every profile write to include `email == auth email (lowercased)`, which is why `ensureProfile` always re-sends it.
-- Messages are immutable, text 1–4096 chars, `createdAt` must be `serverTimestamp()`.
+- Messages: text 0–4096 chars (must be non-empty for `type == text`; media types need `mediaId`), `createdAt` must be `serverTimestamp()`. The only allowed updates are "delete for everyone" (sender sets `deleted: true` and blanks the content) and "delete for me" (a member adds their own uid to `deletedFor`).
+- Media bytes live in `chats/{id}/media/{mediaId}` (Firestore docs are capped at 1 MiB; the client limits uploads to 900 KB, images are re-encoded to ≤1280px JPEG, voice is AAC 24 kbps capped at 3 min). Every profile write must include the email, including presence heartbeats and avatar `photoVersion` bumps.
 - Sending (`ChatActivity.sendMessage`) is one `WriteBatch`: create the message + merge the chat doc (preview fields, `unread.{otherUid}` incremented). The chat doc is created lazily on first message. The open chat resets the reader's own `unread` counter; "read by other" ticks come from the other member's counter being 0.
 
-### Push notifications
+### Notifications (no server push on Spark)
 
-1. `functions/index.js` `notifyNewMessage` (Firestore `onDocumentCreated` on messages, region `europe-west1` to match the `eur3` database) sends a **data-only** FCM multicast to every token in the recipient's `fcmTokens` doc and prunes dead tokens.
-2. `TalkflowMessagingService` receives it and builds the notification itself so it can apply the user's local settings (enabled, preview, sound, vibrate). It drops messages whose `recipientId` isn't the current user and skips the chat currently open (`ChatActivity.openChatId`).
-3. Notifications are per-chat (`id = chatId.hashCode()`) and stack via `MessagingStyle`. Because Android 8+ locks sound/vibration per channel, a channel id is derived from the sound/vibrate combination and stale `messages*` channels are deleted.
-4. Token lifecycle: `registerDevice()` is called from `ChatListActivity`; logout must go through `TalkflowMessagingService.signOut()`, which removes the token from Firestore and deletes it before signing out (with a 3s offline timeout).
+1. `MessageNotifier` keeps one app-wide `chats where members contains me` listener for as long as the process lives. For each chat it writes `delivered.{me}` (grey double ticks) and, if `unread[me] > 0` and `lastMessageAt` is newer than the per-chat "last notified" time in SharedPreferences, calls `TalkflowMessagingService.showMessageNotification` with the chat's `lastMessage`. It skips the open chat (`ChatActivity.openChatId`) and stays quiet while the chat list is visible.
+2. `MessageCheckWorker` (WorkManager, every 15 min, network required) runs the same logic with a one-shot query when the process is not alive.
+3. "Instant notifications" (Notification settings, off by default) runs `MessageSyncService`, a `remoteMessaging` foreground service with a permanent low-priority notification that just keeps the process (and the listener) alive. `BootReceiver` restarts it after boot/update; otherwise it can only start while the app is in the foreground.
+4. `TalkflowMessagingService` still handles FCM pushes, so deploying `functions/index.js` on Blaze would add real push. Logout must go through `TalkflowMessagingService.signOut(context, ...)`: it marks the user offline, stops the service, clears notifications and removes the FCM token.
+5. Notifications are per-chat (`id = chatId.hashCode()`) and stack via `MessagingStyle`. Because Android 8+ locks sound/vibration per channel, a channel id is derived from the sound/vibrate combination and stale `messages*` channels are deleted.
 
-Data payload fields between function and app: `chatId`, `recipientId`, `senderId`, `senderName`, `text` — keep both sides in sync.
+### Presence and typing
+
+`Presence` writes `users/{uid}.online = true` + `lastSeen` every 60 s while the app is in the foreground and `online = false` when it leaves; readers treat "online" as `online && lastSeen < 90 s ago`. Typing is `chats/{id}.typing.{uid} = serverTimestamp()`, written at most every 3 s and shown for 6 s.
 
 ### UI conventions
 
-Styling mimics Telegram (avatar palette, bubbles, date pills). Colors are in `res/values/colors.xml` with dark-mode overrides in `res/values-night/`; night mode can also be forced from Settings. User-facing strings belong in `res/values/strings.xml`.
+Styling mimics current WhatsApp with a blue accent (`tf_primary`): light app bars, beige chat wallpaper, light-blue outgoing bubbles with tails on the first message of a run, the time inline at the bubble's bottom-right (`MessageAdapter.withMetaSpace` reserves room for it), and a rounded composer with a round send/mic button. Colors are in `res/values/colors.xml` with dark-mode overrides in `res/values-night/`; night mode can also be forced from Settings. User-facing strings belong in `res/values/strings.xml`.

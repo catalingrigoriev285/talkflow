@@ -1,10 +1,17 @@
 package com.example.talkflow;
 
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Patterns;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.Nullable;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.textfield.TextInputEditText;
@@ -15,6 +22,7 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserProfileChangeRequest;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.SetOptions;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -25,6 +33,17 @@ public class RegisterActivity extends BaseActivity {
     private static final int MIN_PASSWORD_LENGTH = 6;
 
     private View registerButton;
+    @Nullable
+    private Uri photoUri;
+
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickPhoto =
+            registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
+                if (uri == null) return;
+                photoUri = uri;
+                ImageView preview = findViewById(R.id.avatar_preview);
+                preview.setImageURI(uri);
+                preview.setVisibility(View.VISIBLE);
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,8 +54,10 @@ public class RegisterActivity extends BaseActivity {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
         findViewById(R.id.log_in_link).setOnClickListener(v -> finish());
-        findViewById(R.id.avatar_picker).setOnClickListener(v ->
-                Toast.makeText(this, R.string.coming_soon, Toast.LENGTH_SHORT).show());
+        findViewById(R.id.avatar_picker).setOnClickListener(v -> pickPhoto.launch(
+                new PickVisualMediaRequest.Builder()
+                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+                        .build()));
         registerButton = findViewById(R.id.register_button);
         registerButton.setOnClickListener(v -> attemptRegister());
     }
@@ -85,13 +106,16 @@ public class RegisterActivity extends BaseActivity {
     /** Stores the public profile other users see and search by email. */
     private void saveProfile(FirebaseUser user, String name, String email, String phone) {
         user.updateProfile(new UserProfileChangeRequest.Builder().setDisplayName(name).build());
+        if (photoUri != null) SettingsActivity.uploadAvatar(this, user, photoUri, () -> { });
 
         Map<String, Object> profile = new HashMap<>();
         profile.put("name", name);
         profile.put("email", email);
         profile.put("phone", phone);
         profile.put("createdAt", FieldValue.serverTimestamp());
-        FirebaseFirestore.getInstance().collection(USERS).document(user.getUid()).set(profile)
+        // Merge: the profile photo upload may already have written photoVersion.
+        FirebaseFirestore.getInstance().collection(USERS).document(user.getUid())
+                .set(profile, SetOptions.merge())
                 .addOnSuccessListener(v -> openClearingTask(ChatListActivity.class))
                 .addOnFailureListener(e -> {
                     // The account exists now, so stay signed in; the chat list retries the

@@ -51,6 +51,10 @@
     <string name="nav_faq">Talkflow Features</string>
     <string name="toggle_night_mode">Toggle night mode</string>
     <string name="no_chats">No chats yet.\nTap the pencil to start a conversation.</string>
+    <string name="search_hint">Search…</string>
+    <string name="no_search_results">No chats found</string>
+    <string name="new_chat">New chat</string>
+    <string name="invite_text">Let\'s chat on Talkflow! Download it and find me by my email.</string>
     <string name="new_chat_hint">Friend\'s email</string>
     <string name="start_chat">Start chat</string>
     <string name="user_not_found">No Talkflow user with that email. They need to sign up and open Talkflow at least once.</string>
@@ -68,6 +72,70 @@
     <string name="status_last_seen">last seen recently</string>
     <string name="date_today">Today</string>
     <string name="date_yesterday">Yesterday</string>
+    <string name="status_last_seen_today">last seen today at %1$s</string>
+    <string name="status_last_seen_yesterday">last seen yesterday at %1$s</string>
+    <string name="status_last_seen_date">last seen %1$s</string>
+    <string name="status_typing">typing…</string>
+
+    <!-- Contacts and contact info -->
+    <string name="contacts_title">Select contact</string>
+    <plurals name="contacts_count">
+        <item quantity="one">%d contact</item>
+        <item quantity="other">%d contacts</item>
+    </plurals>
+    <string name="new_chat_by_email">New chat by email</string>
+    <string name="contact_info">Contact info</string>
+    <string name="action_message">Message</string>
+    <string name="label_about">About</string>
+    <string name="default_about">Hey there! I am using Talkflow.</string>
+    <string name="clear_chat">Clear chat</string>
+    <string name="clear_chat_action">Clear</string>
+    <string name="clear_chat_confirm">Messages up to now will be removed from this device. The other person keeps their copy.</string>
+
+    <!-- Chat: messages and attachments -->
+    <string name="take_photo">Camera</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="photo">Photo</string>
+    <string name="play_voice">Play voice message</string>
+    <string name="pause_voice">Pause voice message</string>
+    <string name="cancel_reply">Cancel reply</string>
+    <string name="slide_to_cancel">‹ Slide to cancel</string>
+    <string name="hold_to_record">Hold to record, release to send</string>
+    <string name="action_reply">Reply</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_delete">Delete</string>
+    <string name="copied">Message copied</string>
+    <string name="delete_message_title">Delete message?</string>
+    <string name="delete_for_me">Delete for me</string>
+    <string name="delete_for_everyone">Delete for everyone</string>
+    <string name="message_deleted">🚫 This message was deleted</string>
+    <string name="message_deleted_by_you">🚫 You deleted this message</string>
+    <string name="reply_not_loaded">That message is too far back</string>
+    <string name="attach_gallery">Gallery</string>
+    <string name="attach_camera">Camera</string>
+    <string name="attach_document">Document</string>
+    <string name="send_photo">Send photo</string>
+    <string name="add_caption">Add a caption…</string>
+    <string name="preview_photo">📷 Photo</string>
+    <string name="preview_voice">🎤 Voice message (%1$s)</string>
+    <string name="opening_file">Opening…</string>
+    <string name="error_image">Couldn\'t load this photo</string>
+    <string name="error_file">Couldn\'t load this file. Check your connection.</string>
+    <string name="error_file_too_large">Files can be up to %1$s on Talkflow</string>
+    <string name="error_recording">Couldn\'t record audio</string>
+    <string name="error_no_camera">No camera app found</string>
+    <string name="error_no_app">No app on this phone can open this file</string>
+
+    <!-- Profile -->
+    <string name="edit_name">Your name</string>
+    <string name="edit_phone">Phone number</string>
+    <string name="edit_bio">About</string>
+    <string name="save">Save</string>
+    <string name="email_read_only">Your email is your login and can\'t be changed here</string>
+    <string name="profile_photo">Profile photo</string>
+    <string name="choose_photo">Choose photo</string>
+    <string name="remove_photo">Remove photo</string>
+    <string name="uploading_photo">Updating profile photo…</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -100,6 +168,13 @@
     <string name="notif_preview_hint">With message preview off, notifications show only the sender\'s name and \"New message\".</string>
     <string name="notif_section_system">System</string>
     <string name="notif_system_settings">Notification settings in Android</string>
+    <string name="notif_section_delivery">Delivery</string>
+    <string name="notif_instant">Instant notifications</string>
+    <string name="notif_instant_hint">Keeps a connection open so new messages notify within seconds. Android then shows a permanent \"Talkflow is connected\" notification, and it uses more battery. When it\'s off, new messages notify within about 15 minutes while Talkflow is closed.</string>
+    <string name="channel_connection">Connection</string>
+    <string name="channel_connection_description">Shown while instant notifications keep Talkflow connected</string>
+    <string name="connection_notification_title">Talkflow is connected</string>
+    <string name="connection_notification_text">Instant notifications are on</string>
     <string name="notif_blocked_title">Notifications are turned off</string>
     <string name="notif_blocked_body">Android is blocking Talkflow\'s notifications. Tap to allow them.</string>
     <string name="notification_new_message">New message</string>

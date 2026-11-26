@@ -1,0 +1,308 @@
+package com.example.talkflow;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.OpenableColumns;
+import android.util.LruCache;
+
+import androidx.annotation.Nullable;
+import androidx.exifinterface.media.ExifInterface;
+
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.firestore.Blob;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Photos, voice messages and files without Cloud Storage (not available on the free plan):
+ * the bytes live in chats/{chatId}/media/{mediaId}.data, at most {@link #MAX_BYTES} each,
+ * and are cached on disk so each one is downloaded once.
+ */
+final class MediaRepository {
+
+    static final String MEDIA = "media";
+    /** Firestore documents are limited to 1 MiB; leave room for the other fields. */
+    static final int MAX_BYTES = 900_000;
+    static final int AVATAR_MAX_BYTES = 150_000;
+    private static final int IMAGE_MAX_SIDE = 1280;
+    private static final int AVATAR_SIDE = 320;
+
+    static final ExecutorService IO = Executors.newFixedThreadPool(2);
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private static final LruCache<String, Bitmap> BITMAPS =
+            new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 8)) {
+                @Override
+                protected int sizeOf(String key, Bitmap value) {
+                    return value.getByteCount();
+                }
+            };
+    private static final Map<String, List<Callback<byte[]>>> IN_FLIGHT = new HashMap<>();
+
+    interface Callback<T> {
+        void onResult(@Nullable T result);
+    }
+
+    static final class Image {
+        final byte[] bytes;
+        final int width;
+        final int height;
+
+        Image(byte[] bytes, int width, int height) {
+            this.bytes = bytes;
+            this.width = width;
+            this.height = height;
+        }
+    }
+
+    static final class TooLargeException extends IOException {
+    }
+
+    private MediaRepository() {
+    }
+
+    // ---- Encoding -------------------------------------------------------------------------
+
+    /** Downscales to 1280px, applies the EXIF rotation and re-encodes as JPEG under the size limit. */
+    static Image compressImage(Context context, Uri uri) throws IOException {
+        Bitmap bitmap = decodeOriented(context, uri, IMAGE_MAX_SIDE);
+        byte[] bytes = encodeJpeg(bitmap, MAX_BYTES);
+        Image image = new Image(bytes, bitmap.getWidth(), bitmap.getHeight());
+        bitmap.recycle();
+        return image;
+    }
+
+    /** A square 320px crop for profile photos. */
+    static byte[] avatarBytes(Context context, Uri uri) throws IOException {
+        Bitmap bitmap = decodeOriented(context, uri, AVATAR_SIDE * 2);
+        int side = Math.min(bitmap.getWidth(), bitmap.getHeight());
+        Bitmap square = Bitmap.createBitmap(bitmap,
+                (bitmap.getWidth() - side) / 2, (bitmap.getHeight() - side) / 2, side, side);
+        Bitmap scaled = Bitmap.createScaledBitmap(square, AVATAR_SIDE, AVATAR_SIDE, true);
+        return encodeJpeg(scaled, AVATAR_MAX_BYTES);
+    }
+
+    private static Bitmap decodeOriented(Context context, Uri uri, int maxSide) throws IOException {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (InputStream in = open(context, uri)) {
+            BitmapFactory.decodeStream(in, null, bounds);
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException("Not an image");
+        int sample = 1;
+        while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        Bitmap decoded;
+        try (InputStream in = open(context, uri)) {
+            decoded = BitmapFactory.decodeStream(in, null, options);
+        }
+        if (decoded == null) throw new IOException("Not an image");
+
+        int rotation = 0;
+        try (InputStream in = open(context, uri)) {
+            rotation = new ExifInterface(in).getRotationDegrees();
+        } catch (IOException ignored) {
+            // No EXIF data: keep as is.
+        }
+        float scale = Math.min(1f, maxSide / (float) Math.max(decoded.getWidth(), decoded.getHeight()));
+        if (rotation == 0 && scale == 1f) return decoded;
+        Matrix matrix = new Matrix();
+        matrix.postRotate(rotation);
+        matrix.postScale(scale, scale);
+        Bitmap result = Bitmap.createBitmap(decoded, 0, 0, decoded.getWidth(), decoded.getHeight(), matrix, true);
+        if (result != decoded) decoded.recycle();
+        return result;
+    }
+
+    /** Lowers the JPEG quality, then the size, until the image fits in {@code maxBytes}. */
+    private static byte[] encodeJpeg(Bitmap bitmap, int maxBytes) {
+        Bitmap current = bitmap;
+        while (true) {
+            for (int quality = 80; quality >= 40; quality -= 10) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                current.compress(Bitmap.CompressFormat.JPEG, quality, out);
+                if (out.size() <= maxBytes) return out.toByteArray();
+            }
+            current = Bitmap.createScaledBitmap(current,
+                    Math.max(1, current.getWidth() * 3 / 4), Math.max(1, current.getHeight() * 3 / 4), true);
+        }
+    }
+
+    /** Reads a picked document, refusing anything larger than {@code maxBytes}. */
+    static byte[] readBytes(Context context, Uri uri, int maxBytes) throws IOException {
+        try (InputStream in = open(context, uri)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[16 * 1024];
+            int n;
+            while ((n = in.read(buffer)) != -1) {
+                out.write(buffer, 0, n);
+                if (out.size() > maxBytes) throw new TooLargeException();
+            }
+            return out.toByteArray();
+        }
+    }
+
+    static String displayName(Context context, Uri uri) {
+        try (Cursor cursor = context.getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) return cursor.getString(0);
+        } catch (RuntimeException ignored) {
+            // Fall back to the last path segment.
+        }
+        String segment = uri.getLastPathSegment();
+        return segment == null ? "file" : segment;
+    }
+
+    private static InputStream open(Context context, Uri uri) throws IOException {
+        InputStream in = context.getContentResolver().openInputStream(uri);
+        if (in == null) throw new IOException("Can't open " + uri);
+        return in;
+    }
+
+    // ---- Cache and download ---------------------------------------------------------------
+
+    static File cacheFile(Context context, String mediaId) {
+        File dir = new File(context.getCacheDir(), "media");
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        return new File(dir, mediaId);
+    }
+
+    /** Stores bytes we just sent, so our own media shows instantly, even offline. */
+    static void putInCache(Context context, String mediaId, byte[] bytes) {
+        IO.execute(() -> writeFile(cacheFile(context, mediaId), bytes));
+    }
+
+    /** Media bytes from the disk cache or, once, from Firestore. Calls back on the main thread. */
+    static void load(Context context, String chatId, String mediaId, Callback<byte[]> callback) {
+        Context app = context.getApplicationContext();
+        synchronized (IN_FLIGHT) {
+            List<Callback<byte[]>> waiting = IN_FLIGHT.get(mediaId);
+            if (waiting != null) {
+                waiting.add(callback);
+                return;
+            }
+            waiting = new ArrayList<>();
+            waiting.add(callback);
+            IN_FLIGHT.put(mediaId, waiting);
+        }
+        IO.execute(() -> {
+            byte[] bytes = null;
+            File file = cacheFile(app, mediaId);
+            try {
+                if (file.exists()) {
+                    bytes = readFile(file);
+                } else {
+                    DocumentSnapshot doc = Tasks.await(FirebaseFirestore.getInstance()
+                            .collection(BaseActivity.CHATS).document(chatId)
+                            .collection(MEDIA).document(mediaId).get(), 60, TimeUnit.SECONDS);
+                    Blob blob = doc.getBlob("data");
+                    if (blob != null) {
+                        bytes = blob.toBytes();
+                        writeFile(file, bytes);
+                    }
+                }
+            } catch (Exception ignored) {
+                bytes = null;
+            }
+            byte[] result = bytes;
+            List<Callback<byte[]>> waiting;
+            synchronized (IN_FLIGHT) {
+                waiting = IN_FLIGHT.remove(mediaId);
+            }
+            MAIN.post(() -> {
+                if (waiting != null) for (Callback<byte[]> c : waiting) c.onResult(result);
+            });
+        });
+    }
+
+    /** Decoded image, scaled down to about {@code maxSide} pixels, from memory, disk or Firestore. */
+    static void loadBitmap(Context context, String chatId, String mediaId, int maxSide, Callback<Bitmap> callback) {
+        String key = mediaId + "@" + maxSide;
+        Bitmap cached = BITMAPS.get(key);
+        if (cached != null) {
+            callback.onResult(cached);
+            return;
+        }
+        load(context, chatId, mediaId, bytes -> {
+            if (bytes == null) {
+                callback.onResult(null);
+                return;
+            }
+            IO.execute(() -> {
+                Bitmap bitmap = decodeBytes(bytes, maxSide);
+                if (bitmap != null) BITMAPS.put(key, bitmap);
+                MAIN.post(() -> callback.onResult(bitmap));
+            });
+        });
+    }
+
+    @Nullable
+    static Bitmap decodeBytes(byte[] bytes, int maxSide) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+        int sample = 1;
+        while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+    }
+
+    /** Reads a whole file (java.nio.file needs API 26; minSdk is 24). */
+    static byte[] readFile(File file) throws IOException {
+        try (InputStream in = new java.io.FileInputStream(file)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream((int) Math.max(32, file.length()));
+            byte[] buffer = new byte[16 * 1024];
+            int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    static void writeFile(File file, byte[] bytes) {
+        File tmp = new File(file.getPath() + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(bytes);
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            return;
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(file);
+    }
+
+    /** "1.2 MB", "340 KB". */
+    static String formatSize(long bytes) {
+        if (bytes >= 1_000_000) return String.format(java.util.Locale.getDefault(), "%.1f MB", bytes / 1e6);
+        if (bytes >= 1_000) return (bytes / 1_000) + " KB";
+        return bytes + " B";
+    }
+
+    /** "0:07", "2:15". */
+    static String formatDuration(long millis) {
+        long seconds = Math.max(0, Math.round(millis / 1000.0));
+        return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+    }
+}
