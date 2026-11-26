@@ -1,5 +1,6 @@
 package com.example.talkflow;
 
+import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -89,12 +90,20 @@ public class RegisterActivity extends BaseActivity {
         }
         if (!valid) return;
 
+        TextInputLayout usernameLayout = findViewById(R.id.username_layout);
+        String username = text(R.id.username_input);
+        if (username.startsWith("@")) username = username.substring(1);
+        boolean usernameOk = username.isEmpty() || Profiles.isValidUsername(username);
+        usernameLayout.setError(usernameOk ? null : getString(R.string.error_username_format));
+        if (!usernameOk) return;
+
         String name = (text(R.id.first_name_input) + " " + text(R.id.last_name_input)).trim();
         String phone = text(R.id.phone_input);
+        String chosenUsername = username;
 
         registerButton.setEnabled(false);
         FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, password)
-                .addOnSuccessListener(result -> saveProfile(result.getUser(), name, email, phone))
+                .addOnSuccessListener(result -> saveProfile(result.getUser(), name, phone, chosenUsername))
                 .addOnFailureListener(e -> {
                     registerButton.setEnabled(true);
                     TextInputLayout target = e instanceof FirebaseAuthWeakPasswordException
@@ -103,15 +112,24 @@ public class RegisterActivity extends BaseActivity {
                 });
     }
 
-    /** Stores the public profile other users see and search by email. */
-    private void saveProfile(FirebaseUser user, String name, String email, String phone) {
+    /**
+     * Stores the public profile (email hidden by default, see {@link Profiles}), the search
+     * lookups and, if one was chosen, the username.
+     */
+    private void saveProfile(FirebaseUser user, String name, String phone, String username) {
         user.updateProfile(new UserProfileChangeRequest.Builder().setDisplayName(name).build());
         if (photoUri != null) SettingsActivity.uploadAvatar(this, user, photoUri, () -> { });
+        Context app = getApplicationContext();
+        Profiles.apply(user, new Profiles.Privacy(), phone.isEmpty() ? null : phone, null,
+                () -> Toast.makeText(app, R.string.error_phone_taken, Toast.LENGTH_LONG).show());
+        if (!username.isEmpty()) {
+            Profiles.setUsername(user, null, username).addOnFailureListener(e ->
+                    Toast.makeText(app, Profiles.isDenied(e) ? R.string.error_username_taken_later
+                            : R.string.error_username_failed, Toast.LENGTH_LONG).show());
+        }
 
         Map<String, Object> profile = new HashMap<>();
         profile.put("name", name);
-        profile.put("email", email);
-        profile.put("phone", phone);
         profile.put("createdAt", FieldValue.serverTimestamp());
         // Merge: the profile photo upload may already have written photoVersion.
         FirebaseFirestore.getInstance().collection(USERS).document(user.getUid())

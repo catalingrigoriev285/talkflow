@@ -151,6 +151,13 @@
                     tools:text="Hey there! I am using Talkflow." />
 
                 <TextView
+                    android:id="@+id/username"
+                    style="@style/Talkflow.SettingsRow"
+                    android:drawableStart="@drawable/ic_person"
+                    android:textIsSelectable="true"
+                    tools:text="\@alice" />
+
+                <TextView
                     android:id="@+id/email"
                     style="@style/Talkflow.SettingsRow"
                     android:drawableStart="@drawable/ic_email"

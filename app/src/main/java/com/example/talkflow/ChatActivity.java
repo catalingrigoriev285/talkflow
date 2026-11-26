@@ -79,7 +79,8 @@ import java.util.Map;
 
 import com.example.talkflow.MessageAdapter.Message;
 
-public class ChatActivity extends BaseActivity implements MessageAdapter.Listener, VoicePlayer.Listener {
+public class ChatActivity extends BaseActivity implements MessageAdapter.Listener, VoicePlayer.Listener,
+        VideoNotePlayer.Listener {
 
     public static final String EXTRA_CHAT_ID = "com.example.talkflow.extra.CHAT_ID";
     public static final String EXTRA_NAME = "com.example.talkflow.extra.NAME";
@@ -92,6 +93,9 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     /** Write "typing" at most this often while the user types. */
     private static final long TYPING_WRITE_MS = 3_000;
     private static final int REPLY_SNIPPET = 120;
+    /** A press on the record button shorter than this is a tap (switch voice ↔ video). */
+    private static final long HOLD_DELAY_MS = 220;
+    private static final String PREF_VIDEO_MODE = "record_video_note";
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private final List<Message> messages = new ArrayList<>();
@@ -130,7 +134,15 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
 
     private final VoiceRecorder recorder = new VoiceRecorder();
     private float recordStartX;
+    private float recordStartY;
     private boolean recordCancelled;
+    private boolean holdPending;
+    /** The record button records video circles instead of voice messages. */
+    private boolean videoMode;
+    @Nullable
+    private VideoNoteRecorder noteRecorder;
+    private boolean noteRecording;
+    private boolean noteLocked;
 
     private ListenerRegistration messagesListener;
     private ListenerRegistration chatListener;
@@ -172,6 +184,12 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     private final ActivityResultLauncher<String[]> pickDocument =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
                 if (uri != null) sendDocument(uri);
+            });
+    private final ActivityResultLauncher<String[]> videoPermissions =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                if (VideoNoteRecorder.hasPermissions(this)) {
+                    Toast.makeText(this, R.string.hold_to_record_video, Toast.LENGTH_SHORT).show();
+                }
             });
     private final ActivityResultLauncher<String> micPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -257,6 +275,17 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             }
         });
         setupSendButton();
+        View noteCamera = findViewById(R.id.video_note_camera);
+        noteCamera.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline outline) {
+                outline.setOval(0, 0, v.getWidth(), v.getHeight());
+            }
+        });
+        noteCamera.setClipToOutline(true);
+        findViewById(R.id.video_note_flip).setOnClickListener(v -> {
+            if (noteRecorder != null && noteRecording) noteRecorder.flipCamera();
+        });
         emojiButton.setOnClickListener(v -> toggleEmojiPanel());
         emojiPanel.setOnEmojiPickedListener(item -> {
             int start = Math.max(0, input.getSelectionStart());
@@ -326,6 +355,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         openChatId = chatId;
         TalkflowMessagingService.cancelChatNotification(this, chatId);
         VoicePlayer.setListener(this);
+        VideoNotePlayer.setListener(this);
 
         // Live messages: Firestore keeps a streaming connection open and pushes new
         // messages from either side as soon as they are written. Metadata changes tell us
@@ -382,9 +412,14 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         if (chatListener != null) chatListener.remove();
         if (otherUserListener != null) otherUserListener.remove();
         if (recorder.isRecording()) stopRecording(true);
+        handler.removeCallbacks(startHold);
+        holdPending = false;
+        stopVideoNote(true);
         clearTyping();
         VoicePlayer.setListener(null);
         VoicePlayer.release();
+        VideoNotePlayer.setListener(null);
+        VideoNotePlayer.release();
         super.onStop();
     }
 
@@ -506,6 +541,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         Long size = doc.getLong("fileSize");
         m.fileSize = size == null ? 0 : size;
         m.mimeType = doc.getString("mimeType");
+        m.mediaParts = intOf(doc.getLong("mediaParts"));
         m.callStatus = doc.getString("callStatus");
         m.video = Boolean.TRUE.equals(doc.getBoolean("video"));
         Map<String, Object> reply = (Map<String, Object>) doc.get("replyTo");
@@ -524,49 +560,83 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     // ---- Sending --------------------------------------------------------------------------
 
     private void updateSendButton(boolean hasText) {
-        sendButton.setImageResource(hasText ? R.drawable.ic_send : R.drawable.ic_mic);
-        sendButton.setContentDescription(getString(hasText ? R.string.send : R.string.record_voice));
+        if (noteLocked) {
+            sendButton.setImageResource(R.drawable.ic_send);
+            sendButton.setContentDescription(getString(R.string.send));
+            return;
+        }
+        int icon = hasText ? R.drawable.ic_send : videoMode ? R.drawable.ic_videocam : R.drawable.ic_mic;
+        sendButton.setImageResource(icon);
+        sendButton.setContentDescription(getString(hasText ? R.string.send
+                : videoMode ? R.string.record_video_note : R.string.record_voice));
         cameraButton.setVisibility(hasText ? View.GONE : View.VISIBLE);
     }
 
-    /** Tap sends text; with an empty field, press and hold records a voice message. */
+    /**
+     * Tap sends text. With an empty field, like Telegram: a tap switches between voice and
+     * video circle, press and hold records (slide left to cancel; for circles, slide up to lock).
+     */
     @SuppressLint("ClickableViewAccessibility")
     private void setupSendButton() {
+        videoMode = getPreferences(MODE_PRIVATE).getBoolean(PREF_VIDEO_MODE, false);
+        updateSendButton(false);
         sendButton.setOnClickListener(v -> {
+            if (noteLocked) {
+                stopVideoNote(false); // locked circle: the send button sends it
+                return;
+            }
             String text = input.getText().toString().trim();
             if (!text.isEmpty()) sendText(text); // empty: the touch listener handled recording
         });
         int cancelDistance = dp(this, 120);
+        int lockDistance = dp(this, 90);
         sendButton.setOnTouchListener((v, event) -> {
             boolean hasText = !TextUtils.isEmpty(input.getText().toString().trim());
-            if (hasText && !recorder.isRecording()) return false; // normal click
+            boolean recording = recorder.isRecording() || noteRecording;
+            if (noteLocked || (hasText && !recording)) return false; // normal click
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                            != PackageManager.PERMISSION_GRANTED) {
-                        micPermission.launch(Manifest.permission.RECORD_AUDIO);
-                        return true;
-                    }
                     recordStartX = event.getRawX();
-                    startRecording();
+                    recordStartY = event.getRawY();
+                    holdPending = true;
+                    handler.postDelayed(startHold, HOLD_DELAY_MS);
                     return true;
                 case MotionEvent.ACTION_MOVE:
-                    if (recorder.isRecording()) {
+                    if (recording) {
                         float dx = event.getRawX() - recordStartX;
+                        float dy = event.getRawY() - recordStartY;
                         View hint = findViewById(R.id.recording_hint);
                         hint.setTranslationX(Math.min(0, dx / 2));
                         if (dx < -cancelDistance) {
                             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                            stopRecording(true);
+                            if (noteRecording) {
+                                stopVideoNote(true);
+                            } else {
+                                stopRecording(true);
+                            }
+                        } else if (noteRecording && dy < -lockDistance) {
+                            lockVideoNote();
                         }
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
-                    if (recorder.isRecording()) stopRecording(false);
+                    if (holdPending) {
+                        // A short tap: switch between voice message and video circle.
+                        handler.removeCallbacks(startHold);
+                        holdPending = false;
+                        toggleRecordMode();
+                    } else if (recorder.isRecording()) {
+                        stopRecording(false);
+                    } else if (noteRecording && !noteLocked) {
+                        stopVideoNote(false);
+                    }
                     v.performClick();
                     return true;
                 case MotionEvent.ACTION_CANCEL:
+                    handler.removeCallbacks(startHold);
+                    holdPending = false;
                     if (recorder.isRecording()) stopRecording(true);
+                    if (noteRecording && !noteLocked) stopVideoNote(true);
                     return true;
                 default:
                     return true;
@@ -574,8 +644,164 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         });
     }
 
+    /** The finger stayed down: start recording in the current mode, asking for permissions first. */
+    private final Runnable startHold = () -> {
+        holdPending = false;
+        if (videoMode) {
+            if (!VideoNoteRecorder.hasPermissions(this)) {
+                videoPermissions.launch(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO});
+                return;
+            }
+            startVideoNote();
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                micPermission.launch(Manifest.permission.RECORD_AUDIO);
+                return;
+            }
+            startRecording();
+        }
+    };
+
+    private void toggleRecordMode() {
+        videoMode = !videoMode;
+        getPreferences(MODE_PRIVATE).edit().putBoolean(PREF_VIDEO_MODE, videoMode).apply();
+        sendButton.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        updateSendButton(false);
+        Toast.makeText(this, videoMode ? R.string.hold_to_record_video : R.string.hold_to_record,
+                Toast.LENGTH_SHORT).show();
+    }
+
+    // ---- Video circles --------------------------------------------------------------------
+
+    private void startVideoNote() {
+        VoicePlayer.release();
+        stopVideoNotePlayback();
+        if (noteRecorder == null) {
+            noteRecorder = new VideoNoteRecorder(this, findViewById(R.id.video_note_preview), this::onVideoNoteRecorded);
+        }
+        noteRecording = true;
+        noteLocked = false;
+        sendButton.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        sendButton.setScaleX(1.25f);
+        sendButton.setScaleY(1.25f);
+        ((ImageView) findViewById(R.id.recording_dot)).setImageResource(R.drawable.ic_videocam);
+        ((TextView) findViewById(R.id.recording_time)).setText(MediaRepository.formatDuration(0));
+        TextView hint = findViewById(R.id.recording_hint);
+        hint.setText(R.string.slide_to_cancel);
+        hint.setTranslationX(0);
+        hint.setOnClickListener(null);
+        hint.setClickable(false);
+        ((com.google.android.material.progressindicator.CircularProgressIndicator)
+                findViewById(R.id.video_note_record_progress)).setProgressCompat(0, false);
+        findViewById(R.id.video_note_lock).setVisibility(View.VISIBLE);
+        findViewById(R.id.video_note_overlay).setVisibility(View.VISIBLE);
+        findViewById(R.id.recording_bar).setVisibility(View.VISIBLE);
+        findViewById(R.id.composer).setVisibility(View.INVISIBLE);
+        hideEmojiPanel(false);
+        WindowCompat.getInsetsController(getWindow(), input).hide(WindowInsetsCompat.Type.ime());
+        VideoNoteRecorder r = noteRecorder;
+        r.open(() -> {
+            if (noteRecording && !r.isRecording()) r.start();
+        });
+        handler.post(videoNoteTick);
+    }
+
+    /** Slid up: keep recording hands-free; the send button sends, "Cancel" discards. */
+    private void lockVideoNote() {
+        if (noteLocked) return;
+        noteLocked = true;
+        sendButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        sendButton.setScaleX(1f);
+        sendButton.setScaleY(1f);
+        findViewById(R.id.video_note_lock).setVisibility(View.GONE);
+        TextView hint = findViewById(R.id.recording_hint);
+        hint.setTranslationX(0);
+        hint.setText(R.string.cancel);
+        hint.setTextColor(ContextCompat.getColor(this, R.color.tf_primary));
+        hint.setOnClickListener(v -> stopVideoNote(true));
+        updateSendButton(false);
+    }
+
+    private void stopVideoNote(boolean cancel) {
+        if (!noteRecording) return;
+        resetVideoNoteUi();
+        if (noteRecorder != null) noteRecorder.stop(cancel);
+    }
+
+    private void resetVideoNoteUi() {
+        noteRecording = false;
+        noteLocked = false;
+        handler.removeCallbacks(videoNoteTick);
+        sendButton.setScaleX(1f);
+        sendButton.setScaleY(1f);
+        TextView hint = findViewById(R.id.recording_hint);
+        hint.setText(R.string.slide_to_cancel);
+        hint.setTextColor(ContextCompat.getColor(this, R.color.tf_text_secondary));
+        hint.setOnClickListener(null);
+        hint.setClickable(false);
+        ((ImageView) findViewById(R.id.recording_dot)).setImageResource(R.drawable.ic_mic);
+        findViewById(R.id.video_note_overlay).setVisibility(View.GONE);
+        findViewById(R.id.recording_bar).setVisibility(View.GONE);
+        findViewById(R.id.composer).setVisibility(View.VISIBLE);
+        updateSendButton(!TextUtils.isEmpty(input.getText().toString().trim()));
+    }
+
+    /** From {@link VideoNoteRecorder}: sends the circle, unless it was cancelled or too short. */
+    private void onVideoNoteRecorded(@Nullable File file, long durationMs, boolean tooShort) {
+        if (noteRecording) resetVideoNoteUi(); // stopped by itself at the 30 s limit
+        if (file == null) {
+            if (tooShort) Toast.makeText(this, R.string.hold_to_record_video, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        MediaRepository.IO.execute(() -> {
+            try {
+                byte[] bytes = MediaRepository.readFile(file);
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+                if (bytes.length > MediaRepository.MAX_SPLIT_BYTES) {
+                    handler.post(() -> Toast.makeText(this, getString(R.string.error_file_too_large,
+                            MediaRepository.formatSize(MediaRepository.MAX_SPLIT_BYTES)), Toast.LENGTH_LONG).show());
+                    return;
+                }
+                handler.post(() -> {
+                    Map<String, Object> fields = new HashMap<>();
+                    fields.put("type", Message.VIDEO_NOTE);
+                    fields.put("text", "");
+                    fields.put("durationMs", durationMs);
+                    commit(fields, getString(R.string.preview_video_note,
+                            MediaRepository.formatDuration(durationMs)), bytes);
+                });
+            } catch (Exception e) {
+                handler.post(() -> Toast.makeText(this, R.string.error_recording, Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
+    private final Runnable videoNoteTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!noteRecording || noteRecorder == null) return;
+            long elapsed = noteRecorder.elapsedMs();
+            ((TextView) findViewById(R.id.recording_time)).setText(MediaRepository.formatDuration(elapsed));
+            ((com.google.android.material.progressindicator.CircularProgressIndicator)
+                    findViewById(R.id.video_note_record_progress)).setProgressCompat(
+                    (int) Math.min(1000, elapsed * 1000 / VideoNoteRecorder.MAX_MS), false);
+            View dot = findViewById(R.id.recording_dot);
+            dot.setAlpha(elapsed / 500 % 2 == 0 ? 1f : 0.3f);
+            handler.postDelayed(this, 50);
+        }
+    };
+
+    private void stopVideoNotePlayback() {
+        String playing = VideoNotePlayer.currentId();
+        VideoNotePlayer.release();
+        if (playing != null) onVideoNoteChanged(playing);
+    }
+
     private void startRecording() {
         VoicePlayer.release();
+        stopVideoNotePlayback();
         recordCancelled = false;
         if (!recorder.start(this, () -> stopRecording(false))) {
             Toast.makeText(this, R.string.error_recording, Toast.LENGTH_SHORT).show();
@@ -698,6 +924,9 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
                 break;
             case Message.CALL:
                 label = getString(m.video ? R.string.preview_video_call : R.string.preview_voice_call);
+                break;
+            case Message.VIDEO_NOTE:
+                label = getString(R.string.preview_video_note, MediaRepository.formatDuration(m.durationMs));
                 break;
             default:
                 label = text;
@@ -929,12 +1158,17 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         updates.put("deleted", true);
         updates.put("text", "");
         for (String field : new String[]{"mediaId", "replyTo", "width", "height", "durationMs",
-                "fileName", "fileSize", "mimeType", "callId", "video", "callStatus"}) {
+                "fileName", "fileSize", "mimeType", "callId", "video", "callStatus", "mediaParts"}) {
             updates.put(field, FieldValue.delete());
         }
         WriteBatch batch = db.batch();
         batch.update(chatRef.collection(MESSAGES).document(m.id), updates);
-        if (m.mediaId != null) batch.delete(chatRef.collection(MediaRepository.MEDIA).document(m.mediaId));
+        if (m.mediaId != null) {
+            batch.delete(chatRef.collection(MediaRepository.MEDIA).document(m.mediaId));
+            for (int i = 1; i < m.mediaParts; i++) {
+                batch.delete(chatRef.collection(MediaRepository.MEDIA).document(MediaRepository.partId(m.mediaId, i)));
+            }
+        }
         if (m.id.equals(lastMessageId)) batch.update(chatRef, "lastMessage", getString(R.string.message_deleted));
         batch.commit().addOnFailureListener(e ->
                 Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
@@ -1005,12 +1239,37 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     }
 
     @Override
+    public void onVideoNoteClick(Message m) {
+        MediaRepository.load(this, chatId, m.mediaId, bytes -> {
+            if (bytes == null) {
+                Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
+                return;
+            }
+            VoicePlayer.release();
+            adapter.notifyItemRangeChanged(0, adapter.getItemCount(), MessageAdapter.PAYLOAD_VOICE);
+            String previous = VideoNotePlayer.currentId();
+            VideoNotePlayer.toggle(m.mediaId, MediaRepository.cacheFile(this, m.mediaId));
+            if (previous != null && !previous.equals(m.mediaId)) onVideoNoteChanged(previous);
+            // Full rebind: the row switches from its thumbnail to the live video.
+            int index = adapter.indexOfMedia(m.mediaId);
+            if (index >= 0) adapter.notifyItemChanged(index);
+        });
+    }
+
+    @Override
+    public void onVideoNoteChanged(String mediaId) {
+        int index = adapter.indexOfMedia(mediaId);
+        if (index >= 0) adapter.notifyItemChanged(index, MessageAdapter.PAYLOAD_VIDEO_NOTE);
+    }
+
+    @Override
     public void onVoiceClick(Message m) {
         MediaRepository.load(this, chatId, m.mediaId, bytes -> {
             if (bytes == null) {
                 Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
                 return;
             }
+            stopVideoNotePlayback();
             VoicePlayer.toggle(m.mediaId, MediaRepository.cacheFile(this, m.mediaId));
             onVoiceChanged(m.mediaId);
         });

@@ -157,14 +157,13 @@ final class AvatarLoader {
     }
 
     /** Saves my new profile photo and bumps users/{uid}.photoVersion so others refetch it. */
-    static void upload(Context context, String uid, String email, byte[] bytes,
+    static void upload(Context context, String uid, byte[] bytes,
                        Runnable onSuccess, MediaRepository.Callback<Exception> onFailure) {
         FirebaseFirestore db = FirebaseFirestore.getInstance();
         Map<String, Object> avatar = new HashMap<>();
         avatar.put("data", Blob.fromBytes(bytes));
         avatar.put("updatedAt", FieldValue.serverTimestamp());
         Map<String, Object> profile = new HashMap<>();
-        profile.put("email", email.toLowerCase(Locale.ROOT));
         profile.put("photoVersion", FieldValue.increment(1));
         db.batch()
                 .set(db.collection(AVATARS).document(uid), avatar)
@@ -179,10 +178,9 @@ final class AvatarLoader {
         FRESH.add(uid);
     }
 
-    static void remove(Context context, String uid, String email) {
+    static void remove(Context context, String uid) {
         FirebaseFirestore db = FirebaseFirestore.getInstance();
         Map<String, Object> profile = new HashMap<>();
-        profile.put("email", email.toLowerCase(Locale.ROOT));
         profile.put("photoVersion", FieldValue.increment(1));
         db.batch()
                 .delete(db.collection(AVATARS).document(uid))

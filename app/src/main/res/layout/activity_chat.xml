@@ -75,14 +75,99 @@
         </com.google.android.material.appbar.MaterialToolbar>
     </com.google.android.material.appbar.AppBarLayout>
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/messages"
+    <FrameLayout
+        android:id="@+id/messages_area"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingVertical="6dp"
-        tools:listitem="@layout/item_message_in" />
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/messages"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingVertical="6dp"
+            tools:listitem="@layout/item_message_in" />
+
+        <!-- Video circle recording: round camera preview with a progress ring. -->
+        <FrameLayout
+            android:id="@+id/video_note_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#99000000"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <FrameLayout
+                android:id="@+id/video_note_camera"
+                android:layout_width="@dimen/video_note_record_size"
+                android:layout_height="@dimen/video_note_record_size"
+                android:layout_gravity="center">
+
+                <androidx.camera.view.PreviewView
+                    android:id="@+id/video_note_preview"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    app:implementationMode="compatible"
+                    app:scaleType="fillCenter" />
+
+                <com.google.android.material.progressindicator.CircularProgressIndicator
+                    android:id="@+id/video_note_record_progress"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:max="1000"
+                    app:indicatorColor="@color/tf_danger"
+                    app:indicatorSize="@dimen/video_note_record_size"
+                    app:trackColor="#33FFFFFF"
+                    app:trackThickness="5dp" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/video_note_flip"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="16dp"
+                android:background="@drawable/bg_video_note_button"
+                android:contentDescription="@string/call_switch_camera"
+                android:src="@drawable/ic_switch_camera"
+                app:tint="@color/white" />
+
+            <!-- "Slide up to lock" hint above the record button. -->
+            <LinearLayout
+                android:id="@+id/video_note_lock"
+                android:layout_width="40dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="10dp"
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/bg_input_field"
+                android:elevation="2dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingVertical="8dp">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_lock"
+                    app:tint="@color/tf_icon" />
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginTop="4dp"
+                    android:importantForAccessibility="no"
+                    android:rotation="-90"
+                    android:src="@drawable/ic_arrow_forward"
+                    app:tint="@color/tf_icon" />
+            </LinearLayout>
+        </FrameLayout>
+    </FrameLayout>
 
     <!-- Composer + emoji panel. setupEdgeToEdge pads this for the keyboard / navigation bar. -->
     <LinearLayout

@@ -63,12 +63,11 @@ final class Presence implements DefaultLifecycleObserver {
         write(false);
     }
 
-    /** Publishes this user's presence. Rules require every profile write to carry the email. */
+    /** Publishes this user's presence. */
     static void write(boolean online) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user == null || user.getEmail() == null) return;
+        if (user == null) return;
         Map<String, Object> data = new HashMap<>();
-        data.put("email", user.getEmail().toLowerCase(Locale.ROOT));
         data.put("online", online);
         data.put("lastSeen", FieldValue.serverTimestamp());
         FirebaseFirestore.getInstance().collection(BaseActivity.USERS).document(user.getUid())

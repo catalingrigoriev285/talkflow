@@ -94,6 +94,8 @@ public class ContactInfoActivity extends BaseActivity {
         String bio = doc == null ? null : doc.getString("bio");
         ((TextView) findViewById(R.id.about)).setText(
                 TextUtils.isEmpty(bio) ? getString(R.string.default_about) : bio);
+        setRow(R.id.username, Profiles.handle(doc));
+        // Present only while the person shows them (Privacy settings).
         setRow(R.id.email, doc == null ? null : doc.getString("email"));
         setRow(R.id.phone, doc == null ? null : doc.getString("phone"));
     }

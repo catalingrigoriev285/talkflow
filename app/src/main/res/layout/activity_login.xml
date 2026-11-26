@@ -31,12 +31,8 @@
                 android:id="@+id/logo"
                 android:layout_width="110dp"
                 android:layout_height="110dp"
-                android:background="@drawable/bg_logo"
                 android:contentDescription="@string/app_name"
-                android:padding="30dp"
-                android:rotation="-25"
-                android:src="@drawable/ic_send"
-                app:tint="@color/tf_on_primary" />
+                android:src="@drawable/message_logo" />
 
             <TextView
                 android:id="@+id/title"

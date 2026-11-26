@@ -12,17 +12,13 @@
         android:id="@+id/logo"
         android:layout_width="96dp"
         android:layout_height="96dp"
-        android:background="@drawable/bg_logo"
         android:importantForAccessibility="no"
-        android:padding="26dp"
-        android:rotation="-25"
-        android:src="@drawable/ic_send"
+        android:src="@drawable/message_logo"
         app:layout_constraintBottom_toTopOf="@id/textView"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_chainStyle="packed"
-        app:tint="@color/tf_on_primary" />
+        app:layout_constraintVertical_chainStyle="packed" />
 
     <TextView
         android:id="@+id/textView"

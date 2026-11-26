@@ -33,9 +33,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Photos, voice messages and files without Cloud Storage (not available on the free plan):
- * the bytes live in chats/{chatId}/media/{mediaId}.data, at most {@link #MAX_BYTES} each,
- * and are cached on disk so each one is downloaded once.
+ * Photos, voice messages, video circles and files without Cloud Storage (not available on
+ * the free plan): the bytes live in chats/{chatId}/media/{mediaId}.data, at most
+ * {@link #MAX_BYTES} per document. Larger media (video circles) is split by
+ * {@link MessageSender}: media/{id} holds the first part and {@code parts: n}, and
+ * media/{id}_1 … media/{id}_{n-1} the rest. Everything is cached on disk so each one is
+ * downloaded once.
  */
 final class MediaRepository {
 
@@ -43,6 +46,8 @@ final class MediaRepository {
     /** Firestore documents are limited to 1 MiB; leave room for the other fields. */
     static final int MAX_BYTES = 900_000;
     static final int AVATAR_MAX_BYTES = 150_000;
+    /** Upper bound for anything split into several media documents (a 30 s video circle is ~1 MB). */
+    static final int MAX_SPLIT_BYTES = 3_000_000;
     private static final int IMAGE_MAX_SIDE = 1280;
     private static final int AVATAR_SIDE = 320;
 
@@ -213,11 +218,24 @@ final class MediaRepository {
                 if (file.exists()) {
                     bytes = readFile(file);
                 } else {
-                    DocumentSnapshot doc = Tasks.await(FirebaseFirestore.getInstance()
-                            .collection(BaseActivity.CHATS).document(chatId)
-                            .collection(MEDIA).document(mediaId).get(), 60, TimeUnit.SECONDS);
+                    com.google.firebase.firestore.CollectionReference media = FirebaseFirestore.getInstance()
+                            .collection(BaseActivity.CHATS).document(chatId).collection(MEDIA);
+                    DocumentSnapshot doc = Tasks.await(media.document(mediaId).get(), 60, TimeUnit.SECONDS);
                     Blob blob = doc.getBlob("data");
-                    if (blob != null) {
+                    Long parts = doc.getLong("parts");
+                    if (blob != null && parts != null && parts > 1) {
+                        ByteArrayOutputStream all = new ByteArrayOutputStream();
+                        all.write(blob.toBytes());
+                        for (int i = 1; i < parts; i++) {
+                            DocumentSnapshot part = Tasks.await(media.document(partId(mediaId, i)).get(),
+                                    60, TimeUnit.SECONDS);
+                            Blob partBlob = part.getBlob("data");
+                            if (partBlob == null) throw new IOException("Missing media part " + i);
+                            all.write(partBlob.toBytes());
+                        }
+                        bytes = all.toByteArray();
+                        writeFile(file, bytes);
+                    } else if (blob != null) {
                         bytes = blob.toBytes();
                         writeFile(file, bytes);
                     }
@@ -232,6 +250,52 @@ final class MediaRepository {
             }
             MAIN.post(() -> {
                 if (waiting != null) for (Callback<byte[]> c : waiting) c.onResult(result);
+            });
+        });
+    }
+
+    /** Document id of part {@code index} (1-based after the first) of split media. */
+    static String partId(String mediaId, int index) {
+        return mediaId + "_" + index;
+    }
+
+    /** The first frame of a video circle (from the downloaded file), for its thumbnail. */
+    static void loadVideoFrame(Context context, String chatId, String mediaId, Callback<Bitmap> callback) {
+        String key = mediaId + "@frame";
+        Bitmap cached = BITMAPS.get(key);
+        if (cached != null) {
+            callback.onResult(cached);
+            return;
+        }
+        Context app = context.getApplicationContext();
+        load(app, chatId, mediaId, bytes -> {
+            if (bytes == null) {
+                callback.onResult(null);
+                return;
+            }
+            IO.execute(() -> {
+                Bitmap frame = null;
+                android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+                try {
+                    retriever.setDataSource(cacheFile(app, mediaId).getAbsolutePath());
+                    frame = retriever.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    if (frame != null && Math.max(frame.getWidth(), frame.getHeight()) > 480) {
+                        float scale = 480f / Math.max(frame.getWidth(), frame.getHeight());
+                        frame = Bitmap.createScaledBitmap(frame, Math.round(frame.getWidth() * scale),
+                                Math.round(frame.getHeight() * scale), true);
+                    }
+                } catch (RuntimeException ignored) {
+                    frame = null;
+                } finally {
+                    try {
+                        retriever.release();
+                    } catch (Exception ignored) {
+                        // nothing to release
+                    }
+                }
+                Bitmap result = frame;
+                if (result != null) BITMAPS.put(key, result);
+                MAIN.post(() -> callback.onResult(result));
             });
         });
     }

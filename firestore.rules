@@ -18,14 +18,51 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
-    // Public profiles: any signed-in user can look others up by email.
-    // Users can only write their own profile, with their own sign-in email.
-    // Fields: name, email, phone, bio, photoVersion, online, lastSeen, createdAt.
+    // Public profiles: readable one at a time by any signed-in user, never listed or queried
+    // (so nobody can dump all accounts). People are found through usernames/ and lookups/.
+    // Fields: name, username, bio, photoVersion, online, lastSeen, createdAt, privacy, and
+    // email / phone only while the owner shows them (Privacy settings).
     match /users/{uid} {
-      allow read: if signedIn();
+      function validProfile(d) {
+        // The email, when shown, must be the account's own sign-in email.
+        return (!('email' in d) || d.email == request.auth.token.email.lower())
+          // A username must be one this account claimed in usernames/ (checked only when it changes).
+          && (!('username' in d)
+              || (resource != null && d.username == resource.data.get('username', null))
+              || getAfter(/databases/$(database)/documents/usernames/$(d.username.lower())).data.uid == uid);
+      }
+      allow get: if signedIn();
+      allow list: if false;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.email == request.auth.token.email.lower();
+        && validProfile(request.resource.data);
       allow delete: if false;
+    }
+
+    // Owner-only profile data, e.g. the phone number while it is hidden.
+    match /private/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Username claims: the id is the lowercase username, so each one exists only once.
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow list, update: if false;
+      allow create: if signedIn() && name.matches('^[a-z0-9_]{5,32}$')
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && (resource == null || resource.data.uid == request.auth.uid);
+    }
+
+    // Search index for "find me by email / phone": e:<lowercase email> or p:<digits>.
+    // Only exact keys can be looked up. Email keys can only be created for your own sign-in
+    // email; phone numbers are not verified (no phone auth), the first account to claim wins.
+    match /lookups/{key} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && (key == 'e:' + request.auth.token.email.lower() || key.matches('p:[0-9]{6,15}'));
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && (resource == null || resource.data.uid == request.auth.uid);
     }
 
     // Profile photos, kept apart from users/{uid} so email lookups stay small.
@@ -66,7 +103,7 @@ service cloud.firestore {
             && d.createdAt == request.time
             && text is string && text.size() <= 4096
             && ((type == 'text' && text.size() > 0)
-                || (type in ['image', 'voice', 'file'] && d.mediaId is string)
+                || (type in ['image', 'voice', 'file', 'video_note'] && d.mediaId is string)
                 || (type == 'call' && d.callId is string));
         }
 
@@ -79,7 +116,7 @@ service cloud.firestore {
             && request.resource.data.get('text', '') == ''
             && changedOnly(['deleted', 'text', 'mediaId', 'replyTo', 'width', 'height',
                             'durationMs', 'fileName', 'fileSize', 'mimeType',
-                            'callId', 'video', 'callStatus']))
+                            'callId', 'video', 'callStatus', 'mediaParts']))
           ||
           // Delete for me: a member adds only their own uid to deletedFor.
           (changedOnly(['deletedFor'])
@@ -90,7 +127,8 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Photos, voice messages and files, stored as bytes (no Cloud Storage on Spark).
+      // Photos, voice messages, video circles and files, stored as bytes (no Cloud Storage
+      // on Spark). Media over ~900 KB is split into {id}, {id}_1, {id}_2…, each its own doc.
       match /media/{mediaId} {
         allow read: if isChatMember(chatId);
         allow create: if isChatMember(chatId)

@@ -51,15 +51,18 @@ import java.util.Map;
  *
  * Firestore layout:
  * <pre>
- * users/{uid}                    name, email (lowercase), phone, bio, photoVersion,
- *                                online, lastSeen, createdAt
+ * users/{uid}                    name, username, bio, photoVersion, online, lastSeen,
+ *                                createdAt, privacy {...}; email / phone only while shown
+ * private/{uid}                  phone (owner only)
+ * usernames/{lowercase}          uid
+ * lookups/{e:email | p:digits}   uid
  * avatars/{uid}                  data (JPEG bytes), updatedAt
  * chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessage,
  *                                lastMessageAt, lastSenderId, unread {uid: count},
  *                                typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts},
  *                                call {id, callerId, video, startedAt} (while a call rings / runs)
- * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call), text,
- *                                mediaId, width, height, durationMs, fileName, fileSize,
+ * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
+ *                                mediaId, mediaParts, width, height, durationMs, fileName, fileSize,
  *                                mimeType, replyTo {id, senderId, text}, deleted, deletedFor [uid],
  *                                callId, video, callStatus
  * chats/{chatId}/media/{id}      senderId, data (bytes), createdAt
@@ -139,17 +142,17 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     /**
-     * Makes sure users/{uid} exists with the sign-in email, so other people can find this
-     * account by email. Repairs accounts whose profile was never saved, for example ones
-     * created before Firestore or its rules were set up. Never overwrites the phone number.
+     * Makes sure users/{uid} exists with a name, repairing accounts whose profile was never
+     * saved, then moves accounts from before privacy settings to the new layout
+     * ({@link Profiles#migrate}: email hidden, lookups for search). Never overwrites the phone.
      */
     protected void ensureProfile(FirebaseUser user) {
         String email = user.getEmail() == null ? "" : user.getEmail().toLowerCase(Locale.ROOT);
         if (email.isEmpty()) return;
         DocumentReference ref = FirebaseFirestore.getInstance().collection(USERS).document(user.getUid());
         ref.get().addOnSuccessListener(doc -> {
+            Profiles.migrate(this, user);
             Map<String, Object> fixes = new HashMap<>();
-            if (!email.equals(doc.getString("email"))) fixes.put("email", email);
             String name = doc.getString("name");
             if (name == null || name.trim().isEmpty()) {
                 String displayName = user.getDisplayName();
@@ -159,7 +162,6 @@ public abstract class BaseActivity extends AppCompatActivity {
             }
             if (!doc.exists()) fixes.put("createdAt", FieldValue.serverTimestamp());
             if (fixes.isEmpty()) return;
-            if (!fixes.containsKey("email")) fixes.put("email", email); // rules check it on every write
             ref.set(fixes, SetOptions.merge()).addOnFailureListener(e ->
                     Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
         }).addOnFailureListener(e ->
@@ -229,7 +231,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         TextInputLayout layout = new TextInputLayout(this);
         layout.setHint(getString(R.string.new_chat_hint));
         TextInputEditText input = new TextInputEditText(layout.getContext());
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setSingleLine(true);
         layout.addView(input);
         FrameLayout container = new FrameLayout(this);
@@ -244,48 +246,53 @@ public abstract class BaseActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.start_chat, null)
                 .create();
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String email = input.getText() == null ? ""
-                    : input.getText().toString().trim().toLowerCase(Locale.ROOT);
-            if (email.isEmpty()) {
+            String query = input.getText() == null ? "" : input.getText().toString().trim();
+            if (query.isEmpty()) {
                 layout.setError(getString(R.string.error_required));
-            } else if (email.equalsIgnoreCase(me.getEmail())) {
+            } else if (query.equalsIgnoreCase(me.getEmail())) {
                 layout.setError(getString(R.string.cant_chat_with_self));
             } else {
                 layout.setError(null);
-                startChatWith(me, email, dialog, layout);
+                startChatWith(me, query, dialog, layout);
             }
         }));
         dialog.show();
     }
 
-    private void startChatWith(FirebaseUser me, String email, AlertDialog dialog, TextInputLayout layout) {
-        FirebaseFirestore db = FirebaseFirestore.getInstance();
-        db.collection(USERS).whereEqualTo("email", email).limit(1).get()
-                .addOnSuccessListener(result -> {
-                    if (result.isEmpty()) {
-                        layout.setError(getString(R.string.user_not_found));
-                        return;
-                    }
-                    DocumentSnapshot other = result.getDocuments().get(0);
-                    String otherName = other.getString("name");
-                    if (TextUtils.isEmpty(otherName)) otherName = email;
-                    String chatId = chatIdFor(me.getUid(), other.getId());
-
-                    Map<String, Object> names = new HashMap<>();
-                    names.put(me.getUid(), myName(me));
-                    names.put(other.getId(), otherName);
-                    Map<String, Object> chat = new HashMap<>();
-                    chat.put("members", membersFor(me.getUid(), other.getId()));
-                    chat.put("names", names);
-                    // Merge so an existing chat keeps its messages and counters.
-                    db.collection(CHATS).document(chatId).set(chat, SetOptions.merge())
-                            .addOnFailureListener(e ->
-                                    Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
-
-                    dialog.dismiss();
-                    openChat(chatId, otherName);
-                })
-                .addOnFailureListener(e -> layout.setError(authErrorMessage(this, e)));
+    /** Finds the person by username, email or phone (see {@link Profiles#find}) and opens the chat. */
+    private void startChatWith(FirebaseUser me, String query, AlertDialog dialog, TextInputLayout layout) {
+        Profiles.find(query, (found, errorRes, error) -> {
+            if (errorRes != 0) {
+                layout.setError(getString(errorRes));
+                return;
+            }
+            if (error != null) {
+                layout.setError(authErrorMessage(this, error));
+                return;
+            }
+            if (found == null) {
+                layout.setError(getString(R.string.user_not_found));
+                return;
+            }
+            if (found.uid.equals(me.getUid())) {
+                layout.setError(getString(R.string.cant_chat_with_self));
+                return;
+            }
+            FirebaseFirestore db = FirebaseFirestore.getInstance();
+            String chatId = chatIdFor(me.getUid(), found.uid);
+            Map<String, Object> names = new HashMap<>();
+            names.put(me.getUid(), myName(me));
+            names.put(found.uid, found.name);
+            Map<String, Object> chat = new HashMap<>();
+            chat.put("members", membersFor(me.getUid(), found.uid));
+            chat.put("names", names);
+            // Merge so an existing chat keeps its messages and counters.
+            db.collection(CHATS).document(chatId).set(chat, SetOptions.merge())
+                    .addOnFailureListener(e ->
+                            Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+            dialog.dismiss();
+            openChat(chatId, found.name);
+        });
     }
 
     /** The name other people see for me: the profile name kept in Firebase Auth, or the email. */

@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/tf_section_gap"
+    android:orientation="vertical"
+    tools:context=".PrivacySettingsActivity">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/tf_toolbar"
+        android:theme="@style/ThemeOverlay.Talkflow.Toolbar"
+        app:liftOnScroll="false">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            style="@style/Widget.Talkflow.Toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:title="@string/settings_privacy" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/tf_background"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Talkflow.SectionHeader"
+                    android:text="@string/privacy_section_visible" />
+
+                <LinearLayout
+                    android:id="@+id/row_email_visibility"
+                    style="@style/Talkflow.PrivacyRow">
+
+                    <TextView
+                        style="@style/Talkflow.PrivacyRowTitle"
+                        android:text="@string/privacy_email_title" />
+
+                    <TextView
+                        android:id="@+id/email_visibility"
+                        style="@style/Talkflow.PrivacyRowValue"
+                        tools:text="Nobody" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/row_phone_visibility"
+                    style="@style/Talkflow.PrivacyRow">
+
+                    <TextView
+                        style="@style/Talkflow.PrivacyRowTitle"
+                        android:text="@string/privacy_phone_title" />
+
+                    <TextView
+                        android:id="@+id/phone_visibility"
+                        style="@style/Talkflow.PrivacyRowValue"
+                        tools:text="Everybody" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/Talkflow.SettingsHint"
+                android:text="@string/privacy_visible_hint" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/tf_background"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Talkflow.SectionHeader"
+                    android:text="@string/privacy_section_find" />
+
+                <LinearLayout
+                    android:id="@+id/row_find_email"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingEnd="16dp">
+
+                    <TextView
+                        style="@style/Talkflow.SettingsRow"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:clickable="false"
+                        android:drawableStart="@drawable/ic_email"
+                        android:focusable="false"
+                        android:text="@string/privacy_find_email" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switch_find_email"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/row_find_phone"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingEnd="16dp">
+
+                    <TextView
+                        style="@style/Talkflow.SettingsRow"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:clickable="false"
+                        android:drawableStart="@drawable/ic_call"
+                        android:focusable="false"
+                        android:text="@string/privacy_find_phone" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switch_find_phone"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/Talkflow.SettingsHint"
+                android:text="@string/privacy_find_hint" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

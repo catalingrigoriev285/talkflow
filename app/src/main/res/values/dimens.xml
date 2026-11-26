@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Video circles: in the chat, and while recording. -->
+    <dimen name="video_note_size">200dp</dimen>
+    <dimen name="video_note_record_size">260dp</dimen>
+</resources>

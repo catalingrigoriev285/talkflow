@@ -55,9 +55,9 @@
     <string name="no_search_results">No chats found</string>
     <string name="new_chat">New chat</string>
     <string name="invite_text">Let\'s chat on Talkflow! Download it and find me by my email.</string>
-    <string name="new_chat_hint">Friend\'s email</string>
+    <string name="new_chat_hint">Username, email or phone</string>
     <string name="start_chat">Start chat</string>
-    <string name="user_not_found">No Talkflow user with that email. They need to sign up and open Talkflow at least once.</string>
+    <string name="user_not_found">Nobody found. Check the username, or the person may have turned off being found by email or phone.</string>
     <string name="cant_chat_with_self">That\'s your own email</string>
 
     <!-- Chat -->
@@ -83,7 +83,7 @@
         <item quantity="one">%d contact</item>
         <item quantity="other">%d contacts</item>
     </plurals>
-    <string name="new_chat_by_email">New chat by email</string>
+    <string name="new_chat_by_email">New chat by username, email or phone</string>
     <string name="contact_info">Contact info</string>
     <string name="action_message">Message</string>
     <string name="label_about">About</string>
@@ -262,4 +262,35 @@
     <string name="call_log_declined">Declined</string>
     <string name="call_log_busy">Busy</string>
     <string name="call_log_call_back">Tap to call back</string>
+
+    <!-- Privacy and usernames -->
+    <string name="label_username">Username</string>
+    <string name="edit_username">Username</string>
+    <string name="username_none">None</string>
+    <string name="hint_username_optional">Username (optional)</string>
+    <string name="username_helper">5–32 characters: a–z, 0–9 and _</string>
+    <string name="error_username_format">A username has 5–32 characters: letters a–z, numbers and _</string>
+    <string name="error_username_taken">That username is taken</string>
+    <string name="error_username_taken_later">That username is taken. You can choose another one in Settings.</string>
+    <string name="error_username_failed">Couldn\'t save the username</string>
+    <string name="error_search_query">Enter a username (5+ characters), an email or a phone number</string>
+    <string name="error_phone_taken">This phone number is already used by another account, so people can\'t find you by it</string>
+    <string name="privacy_section_visible">Who can see my…</string>
+    <string name="privacy_section_find">Who can find me</string>
+    <string name="privacy_email_title">Email address</string>
+    <string name="privacy_phone_title">Phone number</string>
+    <string name="privacy_who_sees_email">Who can see my email address?</string>
+    <string name="privacy_who_sees_phone">Who can see my phone number?</string>
+    <string name="privacy_everybody">Everybody</string>
+    <string name="privacy_nobody">Nobody</string>
+    <string name="privacy_visible_hint">Shown on your profile to everyone who chats with you. When set to Nobody, it is removed from your public profile.</string>
+    <string name="privacy_find_email">Find me by email</string>
+    <string name="privacy_find_phone">Find me by phone number</string>
+    <string name="privacy_find_hint">People who already know your email or number can start a chat with you, even if they can\'t see it. Anyone can always find you by your username.</string>
+
+    <!-- Video circles -->
+    <string name="video_note">Video message</string>
+    <string name="record_video_note">Record video message</string>
+    <string name="hold_to_record_video">Hold to record a video message, tap to switch to voice</string>
+    <string name="preview_video_note">📹 Video message (%1$s)</string>
 </resources>

@@ -72,6 +72,10 @@
             android:parentActivityName=".SettingsActivity" />
 
         <activity
+            android:name=".PrivacySettingsActivity"
+            android:exported="false"
+            android:parentActivityName=".SettingsActivity" />
+        <activity
             android:name=".ChatSettingsActivity"
             android:exported="false"
             android:parentActivityName=".SettingsActivity" />

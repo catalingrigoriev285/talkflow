@@ -123,7 +123,7 @@ public class ContactsActivity extends BaseActivity {
     private void loadAbout(Contact contact) {
         db.collection(USERS).document(contact.uid).get().addOnSuccessListener(doc -> {
             String bio = doc.getString("bio");
-            contact.about = TextUtils.isEmpty(bio) ? doc.getString("email") : bio;
+            contact.about = TextUtils.isEmpty(bio) ? Profiles.handle(doc) : bio;
             AvatarLoader.noteVersion(contact.uid, doc.getLong("photoVersion"));
             int index = rows.indexOf(contact);
             if (index >= 0) adapter.notifyItemChanged(index);

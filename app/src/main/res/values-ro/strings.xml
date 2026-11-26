@@ -55,9 +55,9 @@
     <string name="no_search_results">Nu s-au găsit conversații</string>
     <string name="new_chat">Conversație nouă</string>
     <string name="invite_text">Hai să vorbim pe Talkflow! Descarcă aplicația și găsește-mă după email.</string>
-    <string name="new_chat_hint">Emailul prietenului</string>
+    <string name="new_chat_hint">Nume de utilizator, email sau telefon</string>
     <string name="start_chat">Începe conversația</string>
-    <string name="user_not_found">Nu există niciun utilizator Talkflow cu acest email. Persoana trebuie să se înregistreze și să deschidă Talkflow cel puțin o dată.</string>
+    <string name="user_not_found">Nu a fost găsit nimeni. Verifică numele de utilizator sau persoana a dezactivat găsirea după email ori telefon.</string>
     <string name="cant_chat_with_self">Acesta este propriul tău email</string>
 
     <!-- Chat -->
@@ -84,7 +84,7 @@
         <item quantity="few">%d contacte</item>
         <item quantity="other">%d de contacte</item>
     </plurals>
-    <string name="new_chat_by_email">Conversație nouă după email</string>
+    <string name="new_chat_by_email">Conversație nouă după nume de utilizator, email sau telefon</string>
     <string name="contact_info">Info contact</string>
     <string name="action_message">Mesaj</string>
     <string name="label_about">Despre</string>
@@ -263,4 +263,35 @@
     <string name="call_log_declined">Respins</string>
     <string name="call_log_busy">Ocupat</string>
     <string name="call_log_call_back">Atinge pentru a suna înapoi</string>
+
+    <!-- Privacy and usernames -->
+    <string name="label_username">Nume de utilizator</string>
+    <string name="edit_username">Nume de utilizator</string>
+    <string name="username_none">Niciunul</string>
+    <string name="hint_username_optional">Nume de utilizator (opțional)</string>
+    <string name="username_helper">5–32 caractere: a–z, 0–9 și _</string>
+    <string name="error_username_format">Un nume de utilizator are 5–32 caractere: litere a–z, cifre și _</string>
+    <string name="error_username_taken">Acest nume de utilizator este deja folosit</string>
+    <string name="error_username_taken_later">Acest nume de utilizator este deja folosit. Poți alege altul în Setări.</string>
+    <string name="error_username_failed">Numele de utilizator nu a putut fi salvat</string>
+    <string name="error_search_query">Introdu un nume de utilizator (5+ caractere), un email sau un număr de telefon</string>
+    <string name="error_phone_taken">Acest număr este deja folosit de alt cont, așa că nu poți fi găsit după el</string>
+    <string name="privacy_section_visible">Cine poate vedea…</string>
+    <string name="privacy_section_find">Cine mă poate găsi</string>
+    <string name="privacy_email_title">Adresa de email</string>
+    <string name="privacy_phone_title">Numărul de telefon</string>
+    <string name="privacy_who_sees_email">Cine poate vedea adresa mea de email?</string>
+    <string name="privacy_who_sees_phone">Cine poate vedea numărul meu de telefon?</string>
+    <string name="privacy_everybody">Toată lumea</string>
+    <string name="privacy_nobody">Nimeni</string>
+    <string name="privacy_visible_hint">Afișat în profilul tău tuturor celor care îți scriu. Când alegi Nimeni, este eliminat din profilul tău public.</string>
+    <string name="privacy_find_email">Găsește-mă după email</string>
+    <string name="privacy_find_phone">Găsește-mă după numărul de telefon</string>
+    <string name="privacy_find_hint">Cei care îți știu deja emailul sau numărul pot începe o conversație cu tine, chiar dacă nu îl pot vedea. Oricine te poate găsi oricând după numele de utilizator.</string>
+
+    <!-- Video circles -->
+    <string name="video_note">Mesaj video</string>
+    <string name="record_video_note">Înregistrează mesaj video</string>
+    <string name="hold_to_record_video">Ține apăsat pentru a înregistra un mesaj video, atinge pentru a trece la voce</string>
+    <string name="preview_video_note">📹 Mesaj video (%1$s)</string>
 </resources>

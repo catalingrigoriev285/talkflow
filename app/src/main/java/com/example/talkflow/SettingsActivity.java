@@ -47,7 +47,7 @@ public class SettingsActivity extends BaseActivity {
 
     /** Rows that only show a placeholder for now. */
     private static final int[] PLACEHOLDER_ROWS = {
-            R.id.row_privacy, R.id.row_data, R.id.row_devices,
+            R.id.row_data, R.id.row_devices,
             R.id.row_ask_question, R.id.row_faq, R.id.row_privacy_policy
     };
     private static final int MAX_NAME = 64;
@@ -58,6 +58,10 @@ public class SettingsActivity extends BaseActivity {
     private ListenerRegistration profileListener;
     private String name;
     private String phone;
+    @Nullable
+    private String username;
+    @Nullable
+    private ListenerRegistration privateListener;
     private String bio;
 
     private final ActivityResultLauncher<PickVisualMediaRequest> pickPhoto =
@@ -84,7 +88,10 @@ public class SettingsActivity extends BaseActivity {
                 MAX_NAME, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS
                         | InputType.TYPE_TEXT_VARIATION_PERSON_NAME, false, this::saveName));
         findViewById(R.id.row_phone).setOnClickListener(v -> editField(R.string.edit_phone, phone,
-                32, InputType.TYPE_CLASS_PHONE, true, value -> saveField("phone", value)));
+                32, InputType.TYPE_CLASS_PHONE, true, this::savePhone));
+        findViewById(R.id.row_username).setOnClickListener(v -> editUsername());
+        findViewById(R.id.row_privacy).setOnClickListener(v ->
+                startActivity(new Intent(this, PrivacySettingsActivity.class)));
         findViewById(R.id.row_bio).setOnClickListener(v -> editField(R.string.edit_bio, bio,
                 MAX_BIO, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, true,
                 value -> saveField("bio", value)));
@@ -110,18 +117,28 @@ public class SettingsActivity extends BaseActivity {
                 .addSnapshotListener((doc, e) -> {
                     if (doc != null && doc.exists()) showProfile(doc);
                 });
+        // My number lives privately (it may be hidden from others).
+        privateListener = Profiles.privateRef(user.getUid()).addSnapshotListener((doc, e) -> {
+            String own = doc == null ? null : doc.getString("phone");
+            if (!TextUtils.isEmpty(own)) {
+                phone = own;
+                ((TextView) findViewById(R.id.phone_value)).setText(phone);
+            }
+        });
     }
 
     @Override
     protected void onStop() {
         if (profileListener != null) profileListener.remove();
+        if (privateListener != null) privateListener.remove();
         super.onStop();
     }
 
     private void showProfile(@Nullable DocumentSnapshot doc) {
         if (doc != null) {
             name = doc.getString("name");
-            phone = doc.getString("phone");
+            if (TextUtils.isEmpty(phone)) phone = doc.getString("phone");
+            username = doc.getString("username");
             bio = doc.getString("bio");
             AvatarLoader.noteVersion(user.getUid(), doc.getLong("photoVersion"));
         } else {
@@ -133,6 +150,8 @@ public class SettingsActivity extends BaseActivity {
         ((TextView) findViewById(R.id.profile_name)).setText(displayName);
         ((TextView) findViewById(R.id.email_value)).setText(email);
         ((TextView) findViewById(R.id.phone_value)).setText(TextUtils.isEmpty(phone) ? "—" : phone);
+        ((TextView) findViewById(R.id.username_value)).setText(TextUtils.isEmpty(username)
+                ? getString(R.string.username_none) : "@" + username);
         ((TextView) findViewById(R.id.bio_value)).setText(
                 TextUtils.isEmpty(bio) ? getString(R.string.bio_placeholder) : bio);
     }
@@ -172,23 +191,45 @@ public class SettingsActivity extends BaseActivity {
         dialog.show();
     }
 
-    private Map<String, Object> profileUpdate() {
-        Map<String, Object> data = new HashMap<>();
-        // Rules require every profile write to carry the sign-in email.
-        data.put("email", String.valueOf(user.getEmail()).toLowerCase(Locale.ROOT));
-        return data;
-    }
-
     private void saveField(String field, String value) {
-        Map<String, Object> data = profileUpdate();
+        Map<String, Object> data = new HashMap<>();
         data.put(field, value);
         db.collection(USERS).document(user.getUid()).set(data, SetOptions.merge())
                 .addOnFailureListener(this::showError);
     }
 
+    /** The number is stored privately and shown or hidden per Privacy settings. */
+    private void savePhone(String value) {
+        String oldPhone = phone;
+        phone = value;
+        ((TextView) findViewById(R.id.phone_value)).setText(TextUtils.isEmpty(value) ? "—" : value);
+        Profiles.update(user, (privacy, current) -> value.isEmpty() ? null : value,
+                () -> Toast.makeText(this, R.string.error_phone_taken, Toast.LENGTH_LONG).show(),
+                error -> {
+                    if (error == null) return;
+                    phone = oldPhone;
+                    showError(error);
+                });
+    }
+
+    /** Unique, 5–32 of a–z, 0–9 and _; empty removes it. */
+    private void editUsername() {
+        editField(R.string.edit_username, username, Profiles.USERNAME_MAX + 1,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, true, value -> {
+                    String name = value.startsWith("@") ? value.substring(1) : value;
+                    if (!name.isEmpty() && !Profiles.isValidUsername(name)) {
+                        Toast.makeText(this, R.string.error_username_format, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    Profiles.setUsername(user, username, name).addOnFailureListener(e ->
+                            Toast.makeText(this, Profiles.isDenied(e) ? R.string.error_username_taken
+                                    : R.string.error_username_failed, Toast.LENGTH_LONG).show());
+                });
+    }
+
     /** Saves the name in the profile, in Firebase Auth and in every chat's names map. */
     private void saveName(String newName) {
-        Map<String, Object> data = profileUpdate();
+        Map<String, Object> data = new HashMap<>();
         data.put("name", newName);
         db.collection(USERS).document(user.getUid()).set(data, SetOptions.merge())
                 .addOnFailureListener(this::showError);
@@ -215,7 +256,7 @@ public class SettingsActivity extends BaseActivity {
                             if (which == 0) {
                                 launchPhotoPicker();
                             } else {
-                                AvatarLoader.remove(this, user.getUid(), String.valueOf(user.getEmail()));
+                                AvatarLoader.remove(this, user.getUid());
                                 showProfile(null);
                             }
                         })
@@ -241,7 +282,7 @@ public class SettingsActivity extends BaseActivity {
             try {
                 byte[] bytes = MediaRepository.avatarBytes(app, uri);
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
-                        AvatarLoader.upload(app, user.getUid(), String.valueOf(user.getEmail()), bytes, onDone,
+                        AvatarLoader.upload(app, user.getUid(), bytes, onDone,
                                 e -> Toast.makeText(app, authErrorMessage(app, e), Toast.LENGTH_LONG).show()));
             } catch (Exception e) {
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->

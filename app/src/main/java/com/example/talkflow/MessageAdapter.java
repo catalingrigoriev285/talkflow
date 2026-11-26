@@ -29,6 +29,7 @@ import java.util.List;
 final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
 
     static final Object PAYLOAD_VOICE = new Object();
+    static final Object PAYLOAD_VIDEO_NOTE = new Object();
 
     static final class Message {
         static final int DATE = 0;
@@ -45,6 +46,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         static final String VOICE = "voice";
         static final String FILE = "file";
         static final String CALL = "call";
+        static final String VIDEO_NOTE = "video_note";
 
         final int type;
         String id;
@@ -63,6 +65,8 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         String fileName;
         long fileSize;
         String mimeType;
+        /** Split media (video circles): number of media documents, 0 or 1 when not split. */
+        int mediaParts;
         String replyId;
         String replySenderId;
         String replyText;
@@ -97,6 +101,8 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         void onVoiceClick(Message message);
 
         void onCallClick(Message message);
+
+        void onVideoNoteClick(Message message);
     }
 
     private final List<Message> messages;
@@ -166,6 +172,10 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
             bindVoiceState(h, messages.get(position));
             return;
         }
+        if (payloads.contains(PAYLOAD_VIDEO_NOTE)) {
+            bindVideoNoteState(h, messages.get(position));
+            return;
+        }
         super.onBindViewHolder(h, position, payloads);
     }
 
@@ -213,8 +223,14 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         }
 
         bindReply(h, m, context);
-        boolean imageOnly = Message.IMAGE.equals(m.kind) && !m.hasText();
+        boolean noteOnly = Message.VIDEO_NOTE.equals(m.kind);
+        boolean imageOnly = (Message.IMAGE.equals(m.kind) && !m.hasText()) || noteOnly;
+        if (noteOnly) {
+            // Circles float without a bubble, like Telegram; the time sits in a dark pill.
+            h.bubble.setBackground(null);
+        }
         bindImage(h, m, context);
+        bindVideoNote(h, m, context);
         bindVoice(h, m);
         bindFile(h, m, context);
         bindCall(h, m, context);
@@ -263,6 +279,8 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         h.voiceRow.setVisibility(View.GONE);
         h.fileRow.setVisibility(View.GONE);
         h.callRow.setVisibility(View.GONE);
+        h.videoNote.setVisibility(View.GONE);
+        VideoNotePlayer.detachIfAttached(h.videoNoteTexture);
     }
 
     /** Time over a photo gets a dark pill and white text, like WhatsApp. */
@@ -362,6 +380,50 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         });
     }
 
+    private void bindVideoNote(Holder h, Message m, Context context) {
+        if (!Message.VIDEO_NOTE.equals(m.kind) || m.mediaId == null) {
+            h.videoNote.setVisibility(View.GONE);
+            VideoNotePlayer.detachIfAttached(h.videoNoteTexture);
+            return;
+        }
+        h.videoNote.setVisibility(View.VISIBLE);
+        if (!m.mediaId.equals(h.videoNoteThumb.getTag())) {
+            h.videoNoteThumb.setImageDrawable(null);
+            h.videoNoteThumb.setTag(m.mediaId);
+            MediaRepository.loadVideoFrame(context, chatId, m.mediaId, frame -> {
+                if (frame != null && m.mediaId.equals(h.videoNoteThumb.getTag())) {
+                    h.videoNoteThumb.setImageBitmap(frame);
+                }
+            });
+        }
+        h.videoNote.setOnClickListener(v -> listener.onVideoNoteClick(m));
+        h.videoNote.setOnLongClickListener(v -> {
+            listener.onMessageLongPress(m, h.bubble);
+            return true;
+        });
+        bindVideoNoteState(h, m);
+    }
+
+    /** Thumbnail or live video, the progress ring and the remaining time. */
+    private void bindVideoNoteState(Holder h, Message m) {
+        if (h.videoNote == null || m.mediaId == null || !Message.VIDEO_NOTE.equals(m.kind)) return;
+        boolean current = VideoNotePlayer.isCurrent(m.mediaId);
+        boolean playing = VideoNotePlayer.isPlaying(m.mediaId);
+        h.videoNoteTexture.setVisibility(current ? View.VISIBLE : View.GONE);
+        if (current) {
+            VideoNotePlayer.attach(h.videoNoteTexture);
+        } else {
+            VideoNotePlayer.detachIfAttached(h.videoNoteTexture);
+        }
+        long position = current ? VideoNotePlayer.position(m.mediaId) : 0;
+        int progress = m.durationMs > 0 ? (int) Math.min(1000, position * 1000 / m.durationMs) : 0;
+        h.videoNoteProgress.setProgressCompat(current ? progress : 0, false);
+        h.videoNoteProgress.setVisibility(current ? View.VISIBLE : View.INVISIBLE);
+        h.videoNotePlay.setVisibility(playing ? View.GONE : View.VISIBLE);
+        h.videoNoteDuration.setText(MediaRepository.formatDuration(
+                current ? Math.max(0, m.durationMs - position) : m.durationMs));
+    }
+
     /** "Voice call · 2:31", "Missed video call · Tap to call back", "Voice call · No answer"… */
     private void bindCall(Holder h, Message m, Context context) {
         if (!Message.CALL.equals(m.kind)) {
@@ -431,6 +493,16 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         return sb;
     }
 
+    private static void clipToCircle(View view) {
+        view.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline outline) {
+                outline.setOval(0, 0, v.getWidth(), v.getHeight());
+            }
+        });
+        view.setClipToOutline(true);
+    }
+
     @Override
     public int getItemCount() {
         return messages.size();
@@ -454,6 +526,12 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         final TextView fileName;
         final TextView fileSize;
         final View callRow;
+        final View videoNote;
+        final ImageView videoNoteThumb;
+        final android.view.TextureView videoNoteTexture;
+        final com.google.android.material.progressindicator.CircularProgressIndicator videoNoteProgress;
+        final ImageView videoNotePlay;
+        final TextView videoNoteDuration;
         final ImageView callIcon;
         final ImageView callDirection;
         final TextView callTitle;
@@ -478,6 +556,16 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
             fileName = v.findViewById(R.id.file_name);
             fileSize = v.findViewById(R.id.file_size);
             callRow = v.findViewById(R.id.call_row);
+            videoNote = v.findViewById(R.id.video_note);
+            videoNoteThumb = v.findViewById(R.id.video_note_thumb);
+            videoNoteTexture = v.findViewById(R.id.video_note_texture);
+            videoNoteProgress = v.findViewById(R.id.video_note_progress);
+            videoNotePlay = v.findViewById(R.id.video_note_play);
+            videoNoteDuration = v.findViewById(R.id.video_note_duration);
+            if (videoNote != null) {
+                clipToCircle(videoNote);
+                clipToCircle(videoNoteThumb);
+            }
             callIcon = v.findViewById(R.id.call_icon);
             callDirection = v.findViewById(R.id.call_direction);
             callTitle = v.findViewById(R.id.call_title);

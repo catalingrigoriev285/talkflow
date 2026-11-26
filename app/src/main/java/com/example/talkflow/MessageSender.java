@@ -12,6 +12,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.WriteBatch;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -42,13 +43,24 @@ final class MessageSender {
 
         WriteBatch batch = db.batch();
         if (media != null) {
+            // Firestore documents hold at most 1 MiB, so bigger media (video circles) is split.
             DocumentReference mediaRef = chatRef.collection(MediaRepository.MEDIA).document();
-            Map<String, Object> blob = new HashMap<>();
-            blob.put("senderId", myUid);
-            blob.put("data", Blob.fromBytes(media));
-            blob.put("createdAt", FieldValue.serverTimestamp());
-            batch.set(mediaRef, blob);
+            int chunk = MediaRepository.MAX_BYTES;
+            int parts = Math.max(1, (media.length + chunk - 1) / chunk);
+            for (int i = 0; i < parts; i++) {
+                byte[] part = parts == 1 ? media
+                        : Arrays.copyOfRange(media, i * chunk, Math.min(media.length, (i + 1) * chunk));
+                Map<String, Object> blob = new HashMap<>();
+                blob.put("senderId", myUid);
+                blob.put("data", Blob.fromBytes(part));
+                blob.put("createdAt", FieldValue.serverTimestamp());
+                if (i == 0 && parts > 1) blob.put("parts", parts);
+                DocumentReference ref = i == 0 ? mediaRef : chatRef.collection(MediaRepository.MEDIA)
+                        .document(MediaRepository.partId(mediaRef.getId(), i));
+                batch.set(ref, blob);
+            }
             message.put("mediaId", mediaRef.getId());
+            if (parts > 1) message.put("mediaParts", parts);
             MediaRepository.putInCache(context, mediaRef.getId(), media);
         }
         batch.set(chatRef.collection(BaseActivity.MESSAGES).document(), message);
