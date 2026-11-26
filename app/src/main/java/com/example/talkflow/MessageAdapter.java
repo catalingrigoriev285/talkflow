@@ -98,6 +98,8 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
     private final String myUid;
     private final Listener listener;
     private String otherName = "";
+    private boolean showTicks = true;
+    private int textSizeSp = 16;
 
     MessageAdapter(List<Message> messages, String chatId, String myUid, Listener listener) {
         this.messages = messages;
@@ -108,6 +110,15 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
 
     void setOtherName(String name) {
         otherName = name;
+    }
+
+    /** Saved Messages has no recipient, so no delivery ticks. */
+    void setShowTicks(boolean show) {
+        showTicks = show;
+    }
+
+    void setTextSizeSp(int sp) {
+        textSizeSp = sp;
     }
 
     int indexOf(String messageId) {
@@ -178,6 +189,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         });
 
         h.time.setText(m.time);
+        h.text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp);
         int metaColor = ContextCompat.getColor(context, out ? R.color.tf_bubble_out_meta : R.color.tf_bubble_in_meta);
 
         if (m.deleted) {
@@ -205,11 +217,13 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         } else {
             h.text.setVisibility(View.VISIBLE);
             // Media without a caption still gets an empty line that holds the time.
-            h.text.setText(withMetaSpace(m.hasText() ? m.text : "", m.time, out));
+            h.text.setText(withMetaSpace(m.hasText() ? m.text : "", m.time, out && showTicks));
         }
         styleMeta(h, imageOnly, metaColor);
 
-        if (h.status != null) {
+        if (h.status != null && !showTicks) {
+            h.status.setVisibility(View.GONE);
+        } else if (h.status != null) {
             h.status.setVisibility(View.VISIBLE);
             int icon;
             int tint;

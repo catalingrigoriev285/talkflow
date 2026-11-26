@@ -57,12 +57,13 @@ public class MessageSyncService extends Service {
     }
 
     private android.app.Notification buildNotification() {
+        Context text = SettingsActivity.localized(this);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
-                        getString(R.string.channel_connection), NotificationManager.IMPORTANCE_MIN);
-                channel.setDescription(getString(R.string.channel_connection_description));
+                        text.getString(R.string.channel_connection), NotificationManager.IMPORTANCE_MIN);
+                channel.setDescription(text.getString(R.string.channel_connection_description));
                 channel.setShowBadge(false);
                 manager.createNotificationChannel(channel);
             }
@@ -72,8 +73,8 @@ public class MessageSyncService extends Service {
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(this, R.color.tf_primary))
-                .setContentTitle(getString(R.string.connection_notification_title))
-                .setContentText(getString(R.string.connection_notification_text))
+                .setContentTitle(text.getString(R.string.connection_notification_title))
+                .setContentText(text.getString(R.string.connection_notification_text))
                 .setPriority(NotificationCompat.PRIORITY_MIN)
                 .setOngoing(true)
                 .setShowWhen(false)

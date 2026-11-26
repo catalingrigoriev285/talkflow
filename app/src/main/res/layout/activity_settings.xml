@@ -207,42 +207,37 @@
                 android:drawableStart="@drawable/ic_chat"
                 android:text="@string/settings_chat" />
 
-            <LinearLayout
-                android:id="@+id/row_night_mode"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:background="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingEnd="16dp">
-
-                <TextView
-                    style="@style/Talkflow.SettingsRow"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:background="@null"
-                    android:clickable="false"
-                    android:drawableStart="@drawable/ic_moon"
-                    android:focusable="false"
-                    android:text="@string/settings_night_mode" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_night_mode"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
-            </LinearLayout>
-
             <TextView
                 android:id="@+id/row_devices"
                 style="@style/Talkflow.SettingsRow"
                 android:drawableStart="@drawable/ic_devices"
                 android:text="@string/settings_devices" />
 
-            <TextView
+            <LinearLayout
                 android:id="@+id/row_language"
-                style="@style/Talkflow.SettingsRow"
-                android:drawableStart="@drawable/ic_language"
-                android:text="@string/settings_language" />
+                style="@style/Talkflow.ValueRow">
+
+                <ImageView
+                    style="@style/Talkflow.ValueRowIcon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_language" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Talkflow.ValueRowTitle"
+                        android:text="@string/settings_language" />
+
+                    <TextView
+                        android:id="@+id/language_value"
+                        style="@style/Talkflow.ValueRowValue"
+                        tools:text="English" />
+                </LinearLayout>
+            </LinearLayout>
 
             <View style="@style/Talkflow.SectionGap" />
 

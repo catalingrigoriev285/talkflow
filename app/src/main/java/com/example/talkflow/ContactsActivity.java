@@ -107,7 +107,7 @@ public class ContactsActivity extends BaseActivity {
                         if (other.equals(me)) continue;
                         Map<String, Object> names = (Map<String, Object>) chat.get("names");
                         Object name = names == null ? null : names.get(other);
-                        allContacts.add(new Contact(other, name == null ? "Talkflow user" : name.toString(),
+                        allContacts.add(new Contact(other, name == null ? getString(R.string.unknown_user) : name.toString(),
                                 chat.getId()));
                     }
                     allContacts.sort((a, b) -> a.name.compareToIgnoreCase(b.name));

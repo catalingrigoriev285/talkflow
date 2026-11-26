@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/tf_section_gap"
+    android:orientation="vertical"
+    tools:context=".ChatSettingsActivity">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/tf_toolbar"
+        android:theme="@style/ThemeOverlay.Talkflow.Toolbar"
+        app:liftOnScroll="false">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            style="@style/Widget.Talkflow.Toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:title="@string/settings_chat" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/tf_background"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Talkflow.SectionHeader"
+                    android:text="@string/chat_section_display" />
+
+                <LinearLayout
+                    android:id="@+id/row_theme"
+                    style="@style/Talkflow.ValueRow">
+
+                    <ImageView
+                        style="@style/Talkflow.ValueRowIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_moon" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Talkflow.ValueRowTitle"
+                            android:text="@string/chat_theme" />
+
+                        <TextView
+                            android:id="@+id/theme_value"
+                            style="@style/Talkflow.ValueRowValue" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/row_wallpaper"
+                    style="@style/Talkflow.ValueRow">
+
+                    <ImageView
+                        style="@style/Talkflow.ValueRowIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_image" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Talkflow.ValueRowTitle"
+                            android:text="@string/chat_wallpaper" />
+
+                        <TextView
+                            android:id="@+id/wallpaper_value"
+                            style="@style/Talkflow.ValueRowValue" />
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/wallpaper_swatch"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:background="@drawable/bg_swatch" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <View style="@style/Talkflow.SectionGap" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/tf_background"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Talkflow.SectionHeader"
+                    android:text="@string/chat_section_chats" />
+
+                <LinearLayout
+                    android:id="@+id/row_text_size"
+                    style="@style/Talkflow.ValueRow">
+
+                    <ImageView
+                        style="@style/Talkflow.ValueRowIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_edit" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Talkflow.ValueRowTitle"
+                            android:text="@string/chat_text_size" />
+
+                        <TextView
+                            android:id="@+id/text_size_value"
+                            style="@style/Talkflow.ValueRowValue" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/row_enter_sends"
+                    style="@style/Talkflow.ValueRow">
+
+                    <ImageView
+                        style="@style/Talkflow.ValueRowIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_send" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Talkflow.ValueRowTitle"
+                            android:text="@string/chat_enter_sends" />
+
+                        <TextView
+                            style="@style/Talkflow.ValueRowValue"
+                            android:text="@string/chat_enter_sends_hint" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switch_enter_sends"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

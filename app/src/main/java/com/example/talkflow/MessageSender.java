@@ -1,0 +1,66 @@
+package com.example.talkflow;
+
+import android.content.Context;
+
+import androidx.annotation.Nullable;
+
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.firestore.Blob;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.firestore.WriteBatch;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Writes a message (and its media bytes, if any) and updates the chat preview in one batch.
+ * The message shows up instantly from the local cache and syncs when the device is online.
+ */
+final class MessageSender {
+
+    private MessageSender() {
+    }
+
+    static Task<Void> send(Context context, DocumentReference chatRef, String myUid, String otherUid,
+                           Map<String, Object> fields, String preview, @Nullable byte[] media,
+                           @Nullable Map<String, Object> replyTo) {
+        FirebaseFirestore db = chatRef.getFirestore();
+        Map<String, Object> message = new HashMap<>(fields);
+        message.put("senderId", myUid);
+        message.put("createdAt", FieldValue.serverTimestamp());
+        if (replyTo != null) message.put("replyTo", replyTo);
+
+        WriteBatch batch = db.batch();
+        if (media != null) {
+            DocumentReference mediaRef = chatRef.collection(MediaRepository.MEDIA).document();
+            Map<String, Object> blob = new HashMap<>();
+            blob.put("senderId", myUid);
+            blob.put("data", Blob.fromBytes(media));
+            blob.put("createdAt", FieldValue.serverTimestamp());
+            batch.set(mediaRef, blob);
+            message.put("mediaId", mediaRef.getId());
+            MediaRepository.putInCache(context, mediaRef.getId(), media);
+        }
+        batch.set(chatRef.collection(BaseActivity.MESSAGES).document(), message);
+
+        boolean saved = myUid.equals(otherUid); // Saved Messages: nobody else to notify
+        Map<String, Object> chat = new HashMap<>();
+        chat.put("members", BaseActivity.membersFor(myUid, otherUid));
+        chat.put("lastMessage", preview);
+        chat.put("lastMessageAt", FieldValue.serverTimestamp());
+        chat.put("lastSenderId", myUid);
+        if (!saved) {
+            Map<String, Object> unread = new HashMap<>();
+            unread.put(otherUid, FieldValue.increment(1));
+            chat.put("unread", unread);
+            Map<String, Object> typing = new HashMap<>();
+            typing.put(myUid, FieldValue.delete());
+            chat.put("typing", typing);
+        }
+        batch.set(chatRef, chat, SetOptions.merge());
+        return batch.commit();
+    }
+}

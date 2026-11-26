@@ -44,6 +44,9 @@ Plain Activities, no ViewModel/DI/Fragments. Each screen talks to Firebase direc
 - `TalkflowApp` (Application) applies night mode and starts `Presence`, `MessageNotifier`'s watcher, `MessageCheckWorker` and (if enabled) `MessageSyncService`.
 - `ChatActivity` renders through `MessageAdapter` (view types DATE/IN/OUT; one bubble layout with optional reply quote, image, voice, file and text parts from `message_content.xml`). Long-press menu: reply/copy/delete; swipe right to reply.
 - Helpers: `Presence` (online/last seen heartbeat), `AvatarLoader` (profile photos, memory + disk cache), `MediaRepository` (compress, cache, load media bytes), `VoiceRecorder`/`VoicePlayer`.
+- **Saved Messages** is a chat with yourself: chat id `uid_uid`, members `[uid, uid]` (`BaseActivity.isSavedChat`, `openSavedMessages`). It needs no special rules; `MessageSender` skips the unread counter and typing for it, and the UI shows a bookmark avatar (`AvatarLoader.bindSaved`) with no ticks. Any message can be copied there with long-press → "Save to Saved Messages".
+- `MessageSender.send` is the single write path for new messages (message + optional media doc + chat preview in one batch).
+- `ChatSettingsActivity` holds the chat preferences (wallpaper, text size, Enter sends) as static helpers; the theme (system/light/dark) is stored via `SettingsActivity.nightMode/setNightMode`.
 - Local preferences are `SharedPreferences` accessed through static helpers on the owning activity (`SettingsActivity.applySavedNightMode`, `NotificationSettingsActivity.isEnabled/showPreview/sound/vibrate`), called from other classes.
 
 ### Firestore data model and invariants
@@ -82,4 +85,8 @@ Client code and `firestore.rules` depend on each other; change them together:
 
 ### UI conventions
 
-Styling mimics current WhatsApp with a blue accent (`tf_primary`): light app bars, beige chat wallpaper, light-blue outgoing bubbles with tails on the first message of a run, the time inline at the bubble's bottom-right (`MessageAdapter.withMetaSpace` reserves room for it), and a rounded composer with a round send/mic button. Colors are in `res/values/colors.xml` with dark-mode overrides in `res/values-night/`; night mode can also be forced from Settings. User-facing strings belong in `res/values/strings.xml`.
+Styling mimics current WhatsApp with a blue accent (`tf_primary`): light app bars, beige chat wallpaper, light-blue outgoing bubbles with tails on the first message of a run, the time inline at the bubble's bottom-right (`MessageAdapter.withMetaSpace` reserves room for it), and a rounded composer with a round send/mic button. Colors are in `res/values/colors.xml` with dark-mode overrides in `res/values-night/`; night mode can also be forced from Settings. User-facing strings belong in `res/values/strings.xml` **and** `res/values-ro/strings.xml` (Romanian); lint's MissingTranslation check fails the build-quality gate if one is missing.
+
+### Languages
+
+English (default, `values/`) and Romanian (`values-ro/`). The choice is made in Settings → Language and applied with AppCompat per-app locales: `SettingsActivity.applySavedLanguage` runs in `TalkflowApp.onCreate` (Android 13+ trusts the system-stored app locale and sets `en` on first run, so a Romanian phone still starts in English; older versions apply the saved pref). `res/xml/locales_config.xml` exposes both in Android's per-app language settings. Text built outside activities (notifications) must use `SettingsActivity.localized(context)`, and dates use `BaseActivity.appLocale(context)` rather than `Locale.getDefault()`.

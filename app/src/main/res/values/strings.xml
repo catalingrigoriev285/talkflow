@@ -137,6 +137,35 @@
     <string name="remove_photo">Remove photo</string>
     <string name="uploading_photo">Updating profile photo…</string>
 
+    <!-- Saved Messages -->
+    <string name="saved_messages">Saved Messages</string>
+    <string name="saved_messages_subtitle">Message yourself</string>
+    <string name="action_save_to_saved">Save to Saved Messages</string>
+    <string name="saved_to_saved_messages">Saved to Saved Messages</string>
+    <string name="unknown_user">Talkflow user</string>
+    <string name="file_fallback">file</string>
+
+    <!-- Chat Settings -->
+    <string name="chat_section_display">Display</string>
+    <string name="chat_section_chats">Chats</string>
+    <string name="chat_theme">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="chat_wallpaper">Wallpaper</string>
+    <string name="wallpaper_default">Default</string>
+    <string name="wallpaper_blue">Blue grey</string>
+    <string name="wallpaper_mint">Mint</string>
+    <string name="wallpaper_lavender">Lavender</string>
+    <string name="wallpaper_sand">Sand</string>
+    <string name="wallpaper_grey">Grey</string>
+    <string name="chat_text_size">Message text size</string>
+    <string name="text_size_small">Small</string>
+    <string name="text_size_medium">Medium</string>
+    <string name="text_size_large">Large</string>
+    <string name="chat_enter_sends">Enter key sends</string>
+    <string name="chat_enter_sends_hint">The Enter key sends your message instead of starting a new line</string>
+
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="section_account">Account</string>
@@ -150,7 +179,6 @@
     <string name="settings_privacy">Privacy and Security</string>
     <string name="settings_data">Data and Storage</string>
     <string name="settings_chat">Chat Settings</string>
-    <string name="settings_night_mode">Night Mode</string>
     <string name="settings_devices">Devices</string>
     <string name="settings_language">Language</string>
     <string name="help_ask">Ask a Question</string>

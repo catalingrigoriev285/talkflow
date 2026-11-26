@@ -3,7 +3,9 @@ package com.example.talkflow;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -18,10 +20,10 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.os.LocaleListCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseUser;
@@ -41,11 +43,11 @@ public class SettingsActivity extends BaseActivity {
 
     private static final String PREFS = "talkflow_settings";
     private static final String KEY_NIGHT_MODE = "night_mode";
+    private static final String KEY_LANGUAGE = "language";
 
     /** Rows that only show a placeholder for now. */
     private static final int[] PLACEHOLDER_ROWS = {
-            R.id.row_privacy, R.id.row_data, R.id.row_chat_settings,
-            R.id.row_devices, R.id.row_language,
+            R.id.row_privacy, R.id.row_data, R.id.row_devices,
             R.id.row_ask_question, R.id.row_faq, R.id.row_privacy_policy
     };
     private static final int MAX_NAME = 64;
@@ -90,10 +92,10 @@ public class SettingsActivity extends BaseActivity {
                 Toast.makeText(this, R.string.email_read_only, Toast.LENGTH_SHORT).show());
         findViewById(R.id.change_photo_fab).setOnClickListener(v -> choosePhoto());
 
-        MaterialSwitch nightSwitch = findViewById(R.id.switch_night_mode);
-        nightSwitch.setChecked(isNightMode());
-        nightSwitch.setOnCheckedChangeListener((button, checked) -> setNightMode(this, checked));
-        findViewById(R.id.row_night_mode).setOnClickListener(v -> nightSwitch.toggle());
+        findViewById(R.id.row_chat_settings).setOnClickListener(v ->
+                startActivity(new Intent(this, ChatSettingsActivity.class)));
+        ((TextView) findViewById(R.id.language_value)).setText(languageName(language(this)));
+        findViewById(R.id.row_language).setOnClickListener(v -> chooseLanguage());
 
         findViewById(R.id.row_notifications).setOnClickListener(v ->
                 startActivity(new Intent(this, NotificationSettingsActivity.class)));
@@ -263,16 +265,93 @@ public class SettingsActivity extends BaseActivity {
                 .show();
     }
 
-    /** Restores the night mode chosen in Settings; call before the first activity is created. */
+    /** Restores the theme chosen in Chat Settings; call before the first activity is created. */
     static void applySavedNightMode(Context context) {
-        int mode = prefs(context).getInt(KEY_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        AppCompatDelegate.setDefaultNightMode(nightMode(context));
+    }
+
+    /** One of AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM (default), MODE_NIGHT_NO, MODE_NIGHT_YES. */
+    static int nightMode(Context context) {
+        return prefs(context).getInt(KEY_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+    }
+
+    static void setNightMode(Context context, int mode) {
+        prefs(context).edit().putInt(KEY_NIGHT_MODE, mode).apply();
         AppCompatDelegate.setDefaultNightMode(mode);
     }
 
+    /** The drawer's moon button: switch between light and dark. */
     static void setNightMode(Context context, boolean enabled) {
-        int mode = enabled ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO;
-        prefs(context).edit().putInt(KEY_NIGHT_MODE, mode).apply();
-        AppCompatDelegate.setDefaultNightMode(mode);
+        setNightMode(context, enabled ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+    }
+
+    // ---- Language -------------------------------------------------------------------------
+
+    /** Languages Talkflow is translated into; English is the default. */
+    static final String[] LANGUAGES = {"en", "ro"};
+
+    static String language(Context context) {
+        return prefs(context).getString(KEY_LANGUAGE, LANGUAGES[0]);
+    }
+
+    /**
+     * Applies the saved app language at startup. Android 13+ stores the per-app language
+     * itself (it can also be changed in Android's settings), so it wins there; older versions
+     * get it from our preference. Talkflow stays English until the user picks another language.
+     */
+    static void applySavedLanguage(Context context) {
+        LocaleListCompat current = AppCompatDelegate.getApplicationLocales();
+        if (Build.VERSION.SDK_INT >= 33 && !current.isEmpty()) {
+            String tag = supported(current.get(0) == null ? null : current.get(0).getLanguage());
+            prefs(context).edit().putString(KEY_LANGUAGE, tag).apply();
+            return;
+        }
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language(context)));
+    }
+
+    static void setLanguage(Context context, String tag) {
+        prefs(context).edit().putString(KEY_LANGUAGE, tag).apply();
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)); // recreates screens
+    }
+
+    private static String supported(@Nullable String tag) {
+        for (String language : LANGUAGES) if (language.equals(tag)) return language;
+        return LANGUAGES[0];
+    }
+
+    /** "English", "Română": each language in its own name. */
+    static String languageName(String tag) {
+        Locale locale = Locale.forLanguageTag(tag);
+        String name = locale.getDisplayLanguage(locale);
+        return name.isEmpty() ? tag : name.substring(0, 1).toUpperCase(locale) + name.substring(1);
+    }
+
+    /**
+     * A context in the app language, for text built outside activities (notifications).
+     * On Android 12 and older AppCompat only localizes activities, not the application context.
+     */
+    static Context localized(Context context) {
+        Configuration config = new Configuration(context.getResources().getConfiguration());
+        config.setLocale(Locale.forLanguageTag(language(context)));
+        return context.createConfigurationContext(config);
+    }
+
+    private void chooseLanguage() {
+        String current = language(this);
+        String[] names = new String[LANGUAGES.length];
+        int checked = 0;
+        for (int i = 0; i < LANGUAGES.length; i++) {
+            names[i] = languageName(LANGUAGES[i]);
+            if (LANGUAGES[i].equals(current)) checked = i;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.settings_language)
+                .setSingleChoiceItems(names, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    if (!LANGUAGES[which].equals(current)) setLanguage(this, LANGUAGES[which]);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private static SharedPreferences prefs(Context context) {

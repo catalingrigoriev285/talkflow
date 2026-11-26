@@ -16,11 +16,15 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.InputType;
 import android.text.format.DateUtils;
+import android.util.TypedValue;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -131,6 +135,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     private ListenerRegistration messagesListener;
     private ListenerRegistration chatListener;
     private ListenerRegistration otherUserListener;
+    /** This is my Saved Messages chat (chat id "uid_uid"). */
+    private boolean saved;
     private OnBackPressedCallback closeEmojiPanel;
 
     @Nullable
@@ -184,15 +190,21 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         }
         chatRef = db.collection(CHATS).document(chatId);
         otherUid = otherMember(chatId, user.getUid());
+        saved = isSavedChat(chatId, user.getUid());
 
-        otherName = getIntent().getStringExtra(EXTRA_NAME);
+        otherName = saved ? getString(R.string.saved_messages) : getIntent().getStringExtra(EXTRA_NAME);
         if (otherName == null) otherName = getString(R.string.app_name);
 
         setContentView(R.layout.activity_chat);
         setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.input_bar), true);
+        findViewById(R.id.root).setBackgroundColor(ChatSettingsActivity.wallpaperColor(this, isNightMode()));
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
+        if (saved) {
+            toolbar.getMenu().findItem(R.id.action_call).setVisible(false);
+            toolbar.getMenu().findItem(R.id.action_contact_info).setVisible(false);
+        }
         toolbar.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
             if (id == R.id.action_contact_info) {
@@ -206,10 +218,12 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         });
         statusView = findViewById(R.id.chat_status);
         bindHeader();
-        findViewById(R.id.chat_header).setOnClickListener(v -> openContactInfo());
+        if (!saved) findViewById(R.id.chat_header).setOnClickListener(v -> openContactInfo());
 
         adapter = new MessageAdapter(messages, chatId, user.getUid(), this);
         adapter.setOtherName(otherName);
+        adapter.setShowTicks(!saved);
+        adapter.setTextSizeSp(ChatSettingsActivity.textSizeSp(this));
         messageList = findViewById(R.id.messages);
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
         layoutManager.setStackFromEnd(true);
@@ -222,6 +236,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         emojiButton = findViewById(R.id.emoji_button);
         cameraButton = findViewById(R.id.camera_button);
         emojiPanel = findViewById(R.id.emoji_panel);
+        setupEnterKey();
         input.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -259,8 +274,40 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         getOnBackPressedDispatcher().addCallback(this, closeEmojiPanel);
     }
 
+    /** Chat Settings: text size, and Enter sends instead of adding a line when turned on. */
+    private void setupEnterKey() {
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, ChatSettingsActivity.textSizeSp(this) + 1);
+        if (!ChatSettingsActivity.enterSends(this)) return;
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE);
+        input.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        input.setHorizontallyScrolling(false);
+        input.setMaxLines(6);
+        input.setOnEditorActionListener((v, actionId, event) -> {
+            boolean enter = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                    && event.getAction() == KeyEvent.ACTION_DOWN;
+            if (actionId != EditorInfo.IME_ACTION_SEND && !enter) return false;
+            sendCurrentText();
+            return true;
+        });
+        input.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_ENTER || event.isShiftPressed()) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN) sendCurrentText();
+            return true;
+        });
+    }
+
+    private void sendCurrentText() {
+        String text = input.getText().toString().trim();
+        if (!text.isEmpty()) sendText(text);
+    }
+
     private void bindHeader() {
-        AvatarLoader.bind(findViewById(R.id.avatar), otherUid, otherName);
+        if (saved) {
+            AvatarLoader.bindSaved(findViewById(R.id.avatar));
+        } else {
+            AvatarLoader.bind(findViewById(R.id.avatar), otherUid, otherName);
+        }
         ((TextView) findViewById(R.id.chat_name)).setText(otherName);
         updateHeaderStatus();
     }
@@ -310,7 +357,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             rebuildMessages();
         });
 
-        otherUserListener = db.collection(USERS).document(otherUid).addSnapshotListener((doc, e) -> {
+        if (!saved) otherUserListener = db.collection(USERS).document(otherUid).addSnapshotListener((doc, e) -> {
             if (doc == null || !doc.exists()) return;
             otherUserDoc = doc;
             String name = doc.getString("name");
@@ -342,6 +389,10 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
 
     private void updateHeaderStatus() {
         if (statusView == null) return;
+        if (saved) {
+            statusView.setText(R.string.saved_messages_subtitle);
+            return;
+        }
         boolean typing = otherTyping != null
                 && Math.abs(System.currentTimeMillis() - otherTyping.getTime()) < ChatListActivity.TYPING_FRESH_MS;
         if (typing) {
@@ -354,6 +405,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     }
 
     private void onTyping(boolean hasText) {
+        if (saved) return;
         if (!hasText) {
             clearTyping();
             return;
@@ -582,46 +634,47 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
      * batch. The message shows up instantly from the local cache and syncs when online.
      */
     private void commit(Map<String, Object> fields, String preview, @Nullable byte[] media) {
-        Map<String, Object> message = new HashMap<>(fields);
-        message.put("senderId", user.getUid());
-        message.put("createdAt", FieldValue.serverTimestamp());
+        Map<String, Object> reply = null;
         if (replyingTo != null) {
-            Map<String, Object> reply = new HashMap<>();
+            reply = new HashMap<>();
             reply.put("id", replyingTo.id);
             reply.put("senderId", replyingTo.senderId);
             reply.put("text", snippet(replyingTo));
-            message.put("replyTo", reply);
         }
-
-        WriteBatch batch = db.batch();
-        if (media != null) {
-            DocumentReference mediaRef = chatRef.collection(MediaRepository.MEDIA).document();
-            Map<String, Object> blob = new HashMap<>();
-            blob.put("senderId", user.getUid());
-            blob.put("data", Blob.fromBytes(media));
-            blob.put("createdAt", FieldValue.serverTimestamp());
-            batch.set(mediaRef, blob);
-            message.put("mediaId", mediaRef.getId());
-            MediaRepository.putInCache(this, mediaRef.getId(), media);
-        }
-        batch.set(chatRef.collection(MESSAGES).document(), message);
-
-        Map<String, Object> unread = new HashMap<>();
-        unread.put(otherUid, FieldValue.increment(1));
-        Map<String, Object> typing = new HashMap<>();
-        typing.put(user.getUid(), FieldValue.delete());
-        Map<String, Object> chat = new HashMap<>();
-        chat.put("members", membersFor(user.getUid(), otherUid));
-        chat.put("lastMessage", preview);
-        chat.put("lastMessageAt", FieldValue.serverTimestamp());
-        chat.put("lastSenderId", user.getUid());
-        chat.put("unread", unread);
-        chat.put("typing", typing);
-        batch.set(chatRef, chat, SetOptions.merge());
-        batch.commit().addOnFailureListener(e ->
-                Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+        MessageSender.send(this, chatRef, user.getUid(), otherUid, fields, preview, media, reply)
+                .addOnFailureListener(e -> Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
         lastTypingWrite = 0;
         cancelReply();
+    }
+
+    /** Copies a message (and its media) into my Saved Messages. */
+    private void saveToSavedMessages(Message m) {
+        String me = user.getUid();
+        DocumentReference savedRef = db.collection(CHATS).document(chatIdFor(me, me));
+        Map<String, Object> fields = new HashMap<>();
+        fields.put("type", m.kind);
+        fields.put("text", m.hasText() ? m.text : "");
+        if (m.width > 0) fields.put("width", m.width);
+        if (m.height > 0) fields.put("height", m.height);
+        if (m.durationMs > 0) fields.put("durationMs", m.durationMs);
+        if (m.fileName != null) fields.put("fileName", m.fileName);
+        if (m.fileSize > 0) fields.put("fileSize", m.fileSize);
+        if (m.mimeType != null) fields.put("mimeType", m.mimeType);
+        String preview = snippet(m);
+        Runnable done = () -> Toast.makeText(this, R.string.saved_to_saved_messages, Toast.LENGTH_SHORT).show();
+        if (m.mediaId == null) {
+            MessageSender.send(this, savedRef, me, me, fields, preview, null, null);
+            done.run();
+            return;
+        }
+        MediaRepository.load(this, chatId, m.mediaId, bytes -> {
+            if (bytes == null) {
+                Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
+                return;
+            }
+            MessageSender.send(this, savedRef, me, me, fields, preview, bytes, null);
+            done.run();
+        });
     }
 
     /** One-line description of a message for replies and previews. */
@@ -807,6 +860,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         popup.inflate(R.menu.menu_message);
         popup.getMenu().findItem(R.id.message_reply).setVisible(!m.deleted);
         popup.getMenu().findItem(R.id.message_copy).setVisible(!m.deleted && m.hasText());
+        popup.getMenu().findItem(R.id.message_save).setVisible(!m.deleted && !saved);
         popup.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
             if (id == R.id.message_reply) {
@@ -815,6 +869,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
                 ClipboardManager clipboard = getSystemService(ClipboardManager.class);
                 clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), m.text));
                 Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show();
+            } else if (id == R.id.message_save) {
+                saveToSavedMessages(m);
             } else if (id == R.id.message_delete) {
                 confirmDelete(m);
             }
@@ -919,7 +975,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             File dir = new File(getCacheDir(), "shared/" + m.mediaId);
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
-            String name = m.fileName == null ? "file" : m.fileName.replace('/', '_');
+            String name = m.fileName == null ? getString(R.string.file_fallback) : m.fileName.replace('/', '_');
             File file = new File(dir, name);
             MediaRepository.writeFile(file, bytes);
             Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".files", file);
@@ -1035,7 +1091,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     private String formatDay(Date date) {
         if (DateUtils.isToday(date.getTime())) return getString(R.string.date_today);
         if (isYesterday(date.getTime())) return getString(R.string.date_yesterday);
-        return DateFormat.getDateInstance(DateFormat.LONG).format(date);
+        return DateFormat.getDateInstance(DateFormat.LONG, appLocale(this)).format(date);
     }
 
     private static final ThreadLocal<SimpleDateFormat> TIME_FORMAT =

@@ -96,6 +96,42 @@
         <item name="android:focusable">true</item>
     </style>
 
+    <!-- Settings row with an icon, a title and the current value underneath. -->
+    <style name="Talkflow.ValueRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">64dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Talkflow.ValueRowIcon" parent="">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:layout_marginEnd">24dp</item>
+        <item name="tint">@color/tf_icon</item>
+    </style>
+
+    <style name="Talkflow.ValueRowTitle" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/tf_text_primary</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Talkflow.ValueRowValue" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:textColor">@color/tf_text_secondary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
     <style name="Talkflow.SectionHeader" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

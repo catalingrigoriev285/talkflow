@@ -61,6 +61,14 @@ final class AvatarLoader {
         });
     }
 
+    /** The Saved Messages avatar: a blue circle with a bookmark. */
+    static void bindSaved(TextView view) {
+        view.setTag(R.id.avatar_uid, null);
+        view.setBackgroundTintList(null);
+        view.setBackgroundResource(R.drawable.bg_saved_avatar);
+        view.setText("");
+    }
+
     /** Called with users/{uid}.photoVersion so a changed photo is fetched again. */
     static void noteVersion(String uid, @Nullable Long version) {
         long v = version == null ? 0 : version;

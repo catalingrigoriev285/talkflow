@@ -9,6 +9,10 @@
         android:icon="@drawable/ic_copy"
         android:title="@string/action_copy" />
     <item
+        android:id="@+id/message_save"
+        android:icon="@drawable/ic_bookmark"
+        android:title="@string/action_save_to_saved" />
+    <item
         android:id="@+id/message_delete"
         android:icon="@drawable/ic_delete"
         android:title="@string/action_delete" />

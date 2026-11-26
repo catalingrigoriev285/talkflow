@@ -170,7 +170,7 @@ final class MediaRepository {
             // Fall back to the last path segment.
         }
         String segment = uri.getLastPathSegment();
-        return segment == null ? "file" : segment;
+        return segment == null ? context.getString(R.string.file_fallback) : segment;
     }
 
     private static InputStream open(Context context, Uri uri) throws IOException {

@@ -115,8 +115,9 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
         handler.postDelayed(finish, SIGN_OUT_TIMEOUT_MS); // don't hang logout when offline
     }
 
-    static void showMessageNotification(Context context, String chatId,
+    static void showMessageNotification(Context appContext, String chatId,
                                         @Nullable String senderName, @Nullable String text) {
+        Context context = SettingsActivity.localized(appContext); // strings in the app language
         if (!NotificationSettingsActivity.isEnabled(context)) return;
         if (chatId.equals(ChatActivity.openChatId)) return; // already reading this chat
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,

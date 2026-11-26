@@ -1,0 +1,214 @@
+<resources>
+    <string name="app_name">Talkflow</string>
+    <string name="app_tagline">Comunicare securizată</string>
+    <string name="coming_soon">În curând</string>
+
+    <!-- Login -->
+    <string name="login_subtitle">Bine ai revenit! Conectează-te cu emailul tău pentru a continua.</string>
+    <string name="hint_email">Email</string>
+    <string name="hint_password">Parolă</string>
+    <string name="forgot_password">Ai uitat parola?</string>
+    <string name="no_account">Nu ai cont?</string>
+    <string name="sign_up">Înregistrează-te</string>
+    <string name="action_log_in">Conectare</string>
+
+    <!-- Register -->
+    <string name="register_title">Datele tale</string>
+    <string name="register_subtitle">Introdu-ți numele și adaugă o fotografie de profil.</string>
+    <string name="add_profile_photo">Adaugă fotografie de profil</string>
+    <string name="hint_first_name">Prenume</string>
+    <string name="hint_last_name">Nume (opțional)</string>
+    <string name="hint_phone">Număr de telefon</string>
+    <string name="hint_confirm_password">Confirmă parola</string>
+    <string name="have_account">Ai deja cont?</string>
+    <string name="log_in">Conectează-te</string>
+    <string name="action_register">Creează cont</string>
+    <string name="terms_notice">Prin înregistrare, accepți Termenii serviciului și Politica de confidențialitate.</string>
+
+    <!-- Validation -->
+    <string name="error_required">Acest câmp este obligatoriu</string>
+    <string name="error_password_short">Folosește cel puțin 6 caractere</string>
+    <string name="error_password_mismatch">Parolele nu coincid</string>
+    <string name="error_invalid_email">Introdu un email valid</string>
+    <string name="error_network">Nu există conexiune la internet. Încearcă din nou.</string>
+    <string name="error_wrong_credentials">Email sau parolă greșită</string>
+    <string name="error_email_in_use">Există deja un cont cu acest email</string>
+    <string name="error_weak_password">Parola este prea slabă</string>
+    <string name="error_generic">Ceva nu a mers bine: %1$s</string>
+    <string name="error_enter_email_first">Introdu mai întâi emailul</string>
+    <string name="reset_email_sent">Linkul de resetare a parolei a fost trimis la %1$s</string>
+
+    <!-- Chat list -->
+    <string name="open_menu">Deschide meniul</string>
+    <string name="action_search">Caută</string>
+    <string name="new_message">Mesaj nou</string>
+    <string name="nav_new_group">Grup nou</string>
+    <string name="nav_contacts">Contacte</string>
+    <string name="nav_calls">Apeluri</string>
+    <string name="nav_saved">Mesaje salvate</string>
+    <string name="nav_settings">Setări</string>
+    <string name="nav_invite">Invită prieteni</string>
+    <string name="nav_faq">Funcții Talkflow</string>
+    <string name="toggle_night_mode">Comută modul de noapte</string>
+    <string name="no_chats">Nicio conversație încă.\nApasă pe creion pentru a începe o conversație.</string>
+    <string name="search_hint">Caută…</string>
+    <string name="no_search_results">Nu s-au găsit conversații</string>
+    <string name="new_chat">Conversație nouă</string>
+    <string name="invite_text">Hai să vorbim pe Talkflow! Descarcă aplicația și găsește-mă după email.</string>
+    <string name="new_chat_hint">Emailul prietenului</string>
+    <string name="start_chat">Începe conversația</string>
+    <string name="user_not_found">Nu există niciun utilizator Talkflow cu acest email. Persoana trebuie să se înregistreze și să deschidă Talkflow cel puțin o dată.</string>
+    <string name="cant_chat_with_self">Acesta este propriul tău email</string>
+
+    <!-- Chat -->
+    <string name="hint_message">Mesaj</string>
+    <string name="action_call">Apel</string>
+    <string name="action_more">Mai multe</string>
+    <string name="emoji">Emoji</string>
+    <string name="attach">Atașează</string>
+    <string name="send">Trimite</string>
+    <string name="record_voice">Înregistrează mesaj vocal</string>
+    <string name="status_online">online</string>
+    <string name="status_last_seen">văzut recent</string>
+    <string name="date_today">Astăzi</string>
+    <string name="date_yesterday">Ieri</string>
+    <string name="status_last_seen_today">văzut azi la %1$s</string>
+    <string name="status_last_seen_yesterday">văzut ieri la %1$s</string>
+    <string name="status_last_seen_date">văzut pe %1$s</string>
+    <string name="status_typing">scrie…</string>
+
+    <!-- Contacts and contact info -->
+    <string name="contacts_title">Selectează contactul</string>
+    <plurals name="contacts_count">
+        <item quantity="one">%d contact</item>
+        <item quantity="few">%d contacte</item>
+        <item quantity="other">%d de contacte</item>
+    </plurals>
+    <string name="new_chat_by_email">Conversație nouă după email</string>
+    <string name="contact_info">Info contact</string>
+    <string name="action_message">Mesaj</string>
+    <string name="label_about">Despre</string>
+    <string name="default_about">Salut! Folosesc Talkflow.</string>
+    <string name="clear_chat">Golește conversația</string>
+    <string name="clear_chat_action">Golește</string>
+    <string name="clear_chat_confirm">Mesajele de până acum vor fi șterse de pe acest dispozitiv. Cealaltă persoană își păstrează copia.</string>
+
+    <!-- Chat: messages and attachments -->
+    <string name="take_photo">Cameră</string>
+    <string name="keyboard">Tastatură</string>
+    <string name="photo">Fotografie</string>
+    <string name="play_voice">Redă mesajul vocal</string>
+    <string name="pause_voice">Pune pe pauză mesajul vocal</string>
+    <string name="cancel_reply">Anulează răspunsul</string>
+    <string name="slide_to_cancel">‹ Glisează pentru a anula</string>
+    <string name="hold_to_record">Ține apăsat pentru a înregistra, eliberează pentru a trimite</string>
+    <string name="action_reply">Răspunde</string>
+    <string name="action_copy">Copiază</string>
+    <string name="action_delete">Șterge</string>
+    <string name="copied">Mesaj copiat</string>
+    <string name="delete_message_title">Ștergi mesajul?</string>
+    <string name="delete_for_me">Șterge pentru mine</string>
+    <string name="delete_for_everyone">Șterge pentru toți</string>
+    <string name="message_deleted">🚫 Acest mesaj a fost șters</string>
+    <string name="message_deleted_by_you">🚫 Ai șters acest mesaj</string>
+    <string name="reply_not_loaded">Mesajul este prea vechi</string>
+    <string name="attach_gallery">Galerie</string>
+    <string name="attach_camera">Cameră</string>
+    <string name="attach_document">Document</string>
+    <string name="send_photo">Trimite fotografia</string>
+    <string name="add_caption">Adaugă o descriere…</string>
+    <string name="preview_photo">📷 Fotografie</string>
+    <string name="preview_voice">🎤 Mesaj vocal (%1$s)</string>
+    <string name="opening_file">Se deschide…</string>
+    <string name="error_image">Fotografia nu a putut fi încărcată</string>
+    <string name="error_file">Fișierul nu a putut fi încărcat. Verifică conexiunea.</string>
+    <string name="error_file_too_large">Pe Talkflow fișierele pot avea cel mult %1$s</string>
+    <string name="error_recording">Sunetul nu a putut fi înregistrat</string>
+    <string name="error_no_camera">Nu s-a găsit nicio aplicație de cameră</string>
+    <string name="error_no_app">Nicio aplicație de pe acest telefon nu poate deschide fișierul</string>
+
+    <!-- Profile -->
+    <string name="edit_name">Numele tău</string>
+    <string name="edit_phone">Număr de telefon</string>
+    <string name="edit_bio">Despre</string>
+    <string name="save">Salvează</string>
+    <string name="email_read_only">Emailul este datele tale de conectare și nu poate fi schimbat aici</string>
+    <string name="profile_photo">Fotografie de profil</string>
+    <string name="choose_photo">Alege fotografia</string>
+    <string name="remove_photo">Elimină fotografia</string>
+    <string name="uploading_photo">Se actualizează fotografia de profil…</string>
+
+    <!-- Saved Messages -->
+    <string name="saved_messages">Mesaje salvate</string>
+    <string name="saved_messages_subtitle">Trimite-ți mesaje</string>
+    <string name="action_save_to_saved">Salvează în Mesaje salvate</string>
+    <string name="saved_to_saved_messages">Salvat în Mesaje salvate</string>
+    <string name="unknown_user">Utilizator Talkflow</string>
+    <string name="file_fallback">fișier</string>
+
+    <!-- Chat Settings -->
+    <string name="chat_section_display">Afișare</string>
+    <string name="chat_section_chats">Conversații</string>
+    <string name="chat_theme">Temă</string>
+    <string name="theme_system">Implicită sistemului</string>
+    <string name="theme_light">Luminoasă</string>
+    <string name="theme_dark">Întunecată</string>
+    <string name="chat_wallpaper">Fundal</string>
+    <string name="wallpaper_default">Implicit</string>
+    <string name="wallpaper_blue">Gri-albastru</string>
+    <string name="wallpaper_mint">Mentă</string>
+    <string name="wallpaper_lavender">Lavandă</string>
+    <string name="wallpaper_sand">Nisip</string>
+    <string name="wallpaper_grey">Gri</string>
+    <string name="chat_text_size">Dimensiunea textului</string>
+    <string name="text_size_small">Mică</string>
+    <string name="text_size_medium">Medie</string>
+    <string name="text_size_large">Mare</string>
+    <string name="chat_enter_sends">Enter trimite</string>
+    <string name="chat_enter_sends_hint">Tasta Enter trimite mesajul în loc să înceapă un rând nou</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Setări</string>
+    <string name="section_account">Cont</string>
+    <string name="section_settings">Setări</string>
+    <string name="section_help">Ajutor</string>
+    <string name="label_phone">Apasă pentru a schimba numărul de telefon</string>
+    <string name="label_email">Email</string>
+    <string name="label_bio">Despre</string>
+    <string name="bio_placeholder">Adaugă câteva cuvinte despre tine</string>
+    <string name="settings_notifications">Notificări și sunete</string>
+    <string name="settings_privacy">Confidențialitate și securitate</string>
+    <string name="settings_data">Date și stocare</string>
+    <string name="settings_chat">Setări conversații</string>
+    <string name="settings_devices">Dispozitive</string>
+    <string name="settings_language">Limbă</string>
+    <string name="help_ask">Pune o întrebare</string>
+    <string name="help_faq">Întrebări frecvente Talkflow</string>
+    <string name="help_privacy_policy">Politica de confidențialitate</string>
+    <string name="log_out">Deconectare</string>
+    <string name="log_out_confirm">Sigur vrei să te deconectezi?</string>
+    <string name="cancel">Anulează</string>
+    <!-- Notifications -->
+    <string name="notif_section_messages">Mesaje</string>
+    <string name="notif_enabled">Notificări pentru mesaje</string>
+    <string name="notif_preview">Previzualizare mesaj</string>
+    <string name="notif_sound">Sunet</string>
+    <string name="notif_vibrate">Vibrație</string>
+    <string name="notif_preview_hint">Cu previzualizarea dezactivată, notificările arată doar numele expeditorului și \"Mesaj nou\".</string>
+    <string name="notif_section_system">Sistem</string>
+    <string name="notif_system_settings">Setările de notificări din Android</string>
+    <string name="notif_section_delivery">Livrare</string>
+    <string name="notif_instant">Notificări instantanee</string>
+    <string name="notif_instant_hint">Păstrează o conexiune deschisă, astfel încât mesajele noi să fie notificate în câteva secunde. Android afișează atunci o notificare permanentă \"Talkflow este conectat\" și se consumă mai multă baterie. Când opțiunea este dezactivată, mesajele noi sunt notificate în aproximativ 15 minute cât timp Talkflow este închis.</string>
+    <string name="channel_connection">Conexiune</string>
+    <string name="channel_connection_description">Afișată cât timp notificările instantanee țin Talkflow conectat</string>
+    <string name="connection_notification_title">Talkflow este conectat</string>
+    <string name="connection_notification_text">Notificările instantanee sunt activate</string>
+    <string name="notif_blocked_title">Notificările sunt dezactivate</string>
+    <string name="notif_blocked_body">Android blochează notificările Talkflow. Apasă pentru a le permite.</string>
+    <string name="notification_new_message">Mesaj nou</string>
+    <string name="notification_you">Tu</string>
+    <string name="channel_messages">Mesaje</string>
+    <string name="channel_messages_description">Mesaje noi din conversațiile tale</string>
+    <string name="app_version">Talkflow pentru Android v1.0</string>
+</resources>

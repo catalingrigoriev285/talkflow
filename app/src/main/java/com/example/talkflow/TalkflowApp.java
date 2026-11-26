@@ -19,6 +19,7 @@ public class TalkflowApp extends Application {
     public void onCreate() {
         super.onCreate();
         SettingsActivity.applySavedNightMode(this);
+        SettingsActivity.applySavedLanguage(this);
         Presence.start();
         MessageNotifier.startWatching(this);
         MessageCheckWorker.schedule(this);

@@ -176,7 +176,13 @@ public class ChatListActivity extends BaseActivity {
                     if (snapshot == null) return;
                     allChats.clear();
                     for (DocumentSnapshot doc : snapshot.getDocuments()) {
-                        allChats.add(Chat.from(doc, uid));
+                        Chat chat = Chat.from(doc, uid);
+                        if (chat.saved) {
+                            chat.name = getString(R.string.saved_messages);
+                        } else if (chat.name.isEmpty()) {
+                            chat.name = getString(R.string.unknown_user);
+                        }
+                        allChats.add(chat);
                     }
                     allChats.sort((a, b) -> Long.compare(b.sortKey(), a.sortKey()));
                     applyFilter(); // delivered receipts come from MessageNotifier's app-wide watcher
@@ -219,6 +225,8 @@ public class ChatListActivity extends BaseActivity {
                 startActivity(new Intent(this, SettingsActivity.class));
             } else if (id == R.id.nav_contacts) {
                 startActivity(new Intent(this, ContactsActivity.class));
+            } else if (id == R.id.nav_saved) {
+                openSavedMessages();
             } else if (id == R.id.nav_invite) {
                 inviteFriends();
             } else {
@@ -275,6 +283,8 @@ public class ChatListActivity extends BaseActivity {
         String id;
         String otherUid;
         String name;
+        /** My Saved Messages chat. */
+        boolean saved;
         String lastMessage;
         Date lastAt;
         @Nullable
@@ -292,7 +302,8 @@ public class ChatListActivity extends BaseActivity {
             c.otherUid = otherMember(c.id, myUid);
             Map<String, Object> names = (Map<String, Object>) doc.get("names");
             Object name = names == null ? null : names.get(c.otherUid);
-            c.name = name == null ? "Talkflow user" : name.toString();
+            c.saved = c.otherUid.equals(myUid);
+            c.name = name == null ? "" : name.toString();
             c.lastMessage = doc.getString("lastMessage");
             c.lastAt = doc.getDate("lastMessageAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
             c.fromMe = myUid.equals(doc.getString("lastSenderId"));
@@ -348,19 +359,24 @@ public class ChatListActivity extends BaseActivity {
         public void onBindViewHolder(@NonNull Holder h, int position) {
             Chat chat = chats.get(position);
             Context context = h.itemView.getContext();
-            AvatarLoader.bind(h.avatar, chat.otherUid.equals(myUid) ? null : chat.otherUid, chat.name);
+            if (chat.saved) {
+                AvatarLoader.bindSaved(h.avatar);
+            } else {
+                AvatarLoader.bind(h.avatar, chat.otherUid, chat.name);
+            }
             h.name.setText(chat.name);
             h.time.setText(formatChatTime(context, chat.lastAt));
             h.onlineDot.setVisibility(View.GONE);
 
-            if (chat.isTyping()) {
+            if (!chat.saved && chat.isTyping()) {
                 h.message.setText(R.string.status_typing);
                 h.message.setTextColor(ContextCompat.getColor(context, R.color.tf_primary));
                 h.readStatus.setVisibility(View.GONE);
             } else {
                 h.message.setText(chat.lastMessage == null ? "" : chat.lastMessage);
                 h.message.setTextColor(ContextCompat.getColor(context, R.color.tf_text_secondary));
-                h.readStatus.setVisibility(chat.fromMe && chat.lastMessage != null ? View.VISIBLE : View.GONE);
+                h.readStatus.setVisibility(chat.fromMe && !chat.saved && chat.lastMessage != null
+                        ? View.VISIBLE : View.GONE);
                 boolean doubleTick = chat.readByOther || chat.deliveredToOther;
                 h.readStatus.setImageResource(doubleTick ? R.drawable.ic_done_all : R.drawable.ic_check);
                 ImageViewCompat.setImageTintList(h.readStatus, ColorStateList.valueOf(ContextCompat.getColor(

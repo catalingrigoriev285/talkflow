@@ -210,7 +210,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         } else {
             pattern = "dd.MM.yy";
         }
-        return new SimpleDateFormat(pattern, Locale.getDefault()).format(date);
+        return new SimpleDateFormat(pattern, appLocale(context)).format(date);
     }
 
     static boolean isYesterday(long millis) {
@@ -306,6 +306,30 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     protected void showComingSoon() {
         Toast.makeText(this, R.string.coming_soon, Toast.LENGTH_SHORT).show();
+    }
+
+    /** Saved Messages is a chat with yourself: chat id "uid_uid". */
+    static boolean isSavedChat(String chatId, String myUid) {
+        return otherMember(chatId, myUid).equals(myUid);
+    }
+
+    /** Opens (creating it the first time) my Saved Messages chat. */
+    protected void openSavedMessages() {
+        FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+        if (me == null) return;
+        String chatId = chatIdFor(me.getUid(), me.getUid());
+        Map<String, Object> names = new HashMap<>();
+        names.put(me.getUid(), myName(me));
+        Map<String, Object> chat = new HashMap<>();
+        chat.put("members", membersFor(me.getUid(), me.getUid()));
+        chat.put("names", names);
+        FirebaseFirestore.getInstance().collection(CHATS).document(chatId).set(chat, SetOptions.merge());
+        openChat(chatId, getString(R.string.saved_messages));
+    }
+
+    /** The language the screens are shown in (follows the app language setting). */
+    static Locale appLocale(Context context) {
+        return context.getResources().getConfiguration().getLocales().get(0);
     }
 
     /** The other member of a two-person chat id ("uidA_uidB"). */
