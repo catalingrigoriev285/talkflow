@@ -300,4 +300,16 @@
         android:textColorLink="@color/tf_primary"
         android:textSize="16sp"
         tools:text="Hey! How is the new app going?" />
+
+    <!-- Reactions; MessageAdapter leaves room at the end for the time and ticks. -->
+    <LinearLayout
+        android:id="@+id/reactions_row"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="3dp"
+        android:paddingBottom="2dp"
+        android:visibility="gone"
+        tools:visibility="visible" />
 </LinearLayout>

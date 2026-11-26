@@ -1,5 +1,6 @@
 package com.example.talkflow;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -9,6 +10,8 @@ import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.AbsoluteSizeSpan;
 import android.text.style.ForegroundColorSpan;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -65,6 +68,8 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         String fileName;
         long fileSize;
         String mimeType;
+        /** uid → emoji, one reaction per person (Telegram without Premium). */
+        java.util.Map<String, String> reactions = new java.util.LinkedHashMap<>();
         /** Split media (video circles): number of media documents, 0 or 1 when not split. */
         int mediaParts;
         String replyId;
@@ -103,6 +108,11 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         void onCallClick(Message message);
 
         void onVideoNoteClick(Message message);
+
+        /** A reaction chip under the message was tapped. */
+        void onReactionClick(Message message, String emoji);
+
+        void onMessageDoubleTap(Message message);
     }
 
     private final List<Message> messages;
@@ -112,6 +122,9 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
     private String otherName = "";
     private boolean showTicks = true;
     private int textSizeSp = 16;
+    /** The message whose reaction (mine) was just added: its chip pops in once. */
+    @Nullable
+    private String popReactionId;
 
     MessageAdapter(List<Message> messages, String chatId, String myUid, Listener listener) {
         this.messages = messages;
@@ -127,6 +140,10 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
     /** Saved Messages has no recipient, so no delivery ticks. */
     void setShowTicks(boolean show) {
         showTicks = show;
+    }
+
+    void animateReaction(String messageId) {
+        popReactionId = messageId;
     }
 
     void setTextSizeSp(int sp) {
@@ -154,6 +171,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
 
     @NonNull
     @Override
+    @SuppressLint("ClickableViewAccessibility") // the touch listener only watches for double-taps
     public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         int layout;
         if (viewType == Message.DATE) {
@@ -163,7 +181,27 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         } else {
             layout = R.layout.item_message_in;
         }
-        return new Holder(LayoutInflater.from(parent.getContext()).inflate(layout, parent, false));
+        Holder h = new Holder(LayoutInflater.from(parent.getContext()).inflate(layout, parent, false));
+        if (viewType != Message.DATE) {
+            // Double-tap reacts with 👍. The listener only watches (returns false), so long-press,
+            // links and the media parts' own taps keep working.
+            GestureDetector gestures = new GestureDetector(parent.getContext(),
+                    new GestureDetector.SimpleOnGestureListener() {
+                        @Override
+                        public boolean onDoubleTap(@NonNull MotionEvent e) {
+                            if (h.bound != null) listener.onMessageDoubleTap(h.bound);
+                            return true;
+                        }
+                    });
+            gestures.setIsLongpressEnabled(false);
+            View.OnTouchListener watch = (v, e) -> {
+                gestures.onTouchEvent(e);
+                return false;
+            };
+            h.bubble.setOnTouchListener(watch);
+            h.text.setOnTouchListener(watch);
+        }
+        return h;
     }
 
     @Override
@@ -188,6 +226,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         }
         Context context = h.itemView.getContext();
         boolean out = m.type == Message.OUT;
+        h.bound = m;
 
         // Bubble shape and spacing.
         int background = out
@@ -199,10 +238,12 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         h.bubble.setPadding(l, t, r, b);
         h.itemView.setPadding(h.itemView.getPaddingLeft(), BaseActivity.dp(context, m.firstInGroup ? 8 : 2),
                 h.itemView.getPaddingRight(), h.itemView.getPaddingBottom());
-        h.bubble.setOnLongClickListener(v -> {
+        View.OnLongClickListener longPress = v -> {
             listener.onMessageLongPress(m, h.bubble);
             return true;
-        });
+        };
+        h.bubble.setOnLongClickListener(longPress);
+        h.text.setOnLongClickListener(longPress); // links make the text consume touches
 
         h.time.setText(m.time);
         h.text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp);
@@ -234,15 +275,22 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         bindVoice(h, m);
         bindFile(h, m, context);
         bindCall(h, m, context);
+        boolean hasReactions = bindReactions(h, m, context, out);
 
-        if (imageOnly) {
+        if (hasReactions) {
+            // The time sits at the end of the reactions row instead of after the text.
+            h.text.setVisibility(m.hasText() ? View.VISIBLE : View.GONE);
+            if (m.hasText()) h.text.setText(m.text);
+        } else if (imageOnly) {
             h.text.setVisibility(View.GONE);
         } else {
             h.text.setVisibility(View.VISIBLE);
             // Media without a caption still gets an empty line that holds the time.
             h.text.setText(withMetaSpace(m.hasText() ? m.text : "", m.time, out && showTicks));
         }
-        styleMeta(h, imageOnly, metaColor);
+        // Over a photo the time gets a dark pill, unless it moved down to the reactions row.
+        boolean overlayMeta = noteOnly || (imageOnly && !hasReactions);
+        styleMeta(h, overlayMeta, metaColor);
 
         if (h.status != null && !showTicks) {
             h.status.setVisibility(View.GONE);
@@ -267,7 +315,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
                     icon = R.drawable.ic_done_all;
                     tint = ContextCompat.getColor(context, R.color.tf_read_check);
             }
-            if (imageOnly && m.status != Message.READ) tint = Color.WHITE;
+            if (overlayMeta && m.status != Message.READ) tint = Color.WHITE;
             h.status.setImageResource(icon);
             ImageViewCompat.setImageTintList(h.status, ColorStateList.valueOf(tint));
         }
@@ -281,6 +329,52 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         h.callRow.setVisibility(View.GONE);
         h.videoNote.setVisibility(View.GONE);
         VideoNotePlayer.detachIfAttached(h.videoNoteTexture);
+        h.reactionsRow.setVisibility(View.GONE);
+    }
+
+    /**
+     * Chips for the reactions: one per emoji (with "2" when both chose it), mine highlighted.
+     * Returns whether there are any.
+     */
+    private boolean bindReactions(Holder h, Message m, Context context, boolean out) {
+        h.reactionsRow.removeAllViews();
+        if (m.reactions.isEmpty()) {
+            h.reactionsRow.setVisibility(View.GONE);
+            return false;
+        }
+        java.util.Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+        for (String emoji : m.reactions.values()) {
+            Integer n = counts.get(emoji);
+            counts.put(emoji, n == null ? 1 : n + 1);
+        }
+        String mine = m.reactions.get(myUid);
+        LayoutInflater inflater = LayoutInflater.from(context);
+        for (java.util.Map.Entry<String, Integer> entry : counts.entrySet()) {
+            String emoji = entry.getKey();
+            boolean isMine = emoji.equals(mine);
+            TextView chip = (TextView) inflater.inflate(R.layout.item_reaction_chip, h.reactionsRow, false);
+            chip.setText(entry.getValue() > 1 ? emoji + " " + entry.getValue() : emoji);
+            chip.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(context,
+                    isMine ? R.color.tf_primary : R.color.tf_reaction_chip)));
+            chip.setTextColor(ContextCompat.getColor(context,
+                    isMine ? R.color.tf_on_primary : R.color.tf_reaction_chip_text));
+            chip.setContentDescription(context.getString(R.string.reaction_with, emoji));
+            chip.setOnClickListener(v -> listener.onReactionClick(m, emoji));
+            h.reactionsRow.addView(chip);
+            if (isMine && m.id != null && m.id.equals(popReactionId)) {
+                popReactionId = null;
+                chip.setScaleX(0f);
+                chip.setScaleY(0f);
+                chip.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+            }
+        }
+        // Leave room at the end for the time (and ticks), which overlay the row like on Telegram.
+        int end = BaseActivity.dp(context, out && showTicks ? 66 : 46);
+        h.reactionsRow.setPadding(h.reactionsRow.getPaddingLeft(), h.reactionsRow.getPaddingTop(),
+                end, h.reactionsRow.getPaddingBottom());
+        h.reactionsRow.setVisibility(View.VISIBLE);
+        return true;
     }
 
     /** Time over a photo gets a dark pill and white text, like WhatsApp. */
@@ -526,6 +620,10 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         final TextView fileName;
         final TextView fileSize;
         final View callRow;
+        final android.widget.LinearLayout reactionsRow;
+        /** The message this row shows, for the double-tap detector. */
+        @Nullable
+        Message bound;
         final View videoNote;
         final ImageView videoNoteThumb;
         final android.view.TextureView videoNoteTexture;
@@ -556,6 +654,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
             fileName = v.findViewById(R.id.file_name);
             fileSize = v.findViewById(R.id.file_size);
             callRow = v.findViewById(R.id.call_row);
+            reactionsRow = v.findViewById(R.id.reactions_row);
             videoNote = v.findViewById(R.id.video_note);
             videoNoteThumb = v.findViewById(R.id.video_note_thumb);
             videoNoteTexture = v.findViewById(R.id.video_note_texture);

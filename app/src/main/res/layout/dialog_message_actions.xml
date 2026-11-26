@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press on a message: the reaction bar above it and the actions card below it.
+     MessageActions positions both next to the message after layout. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/actions_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/reaction_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_reaction_bar"
+        android:elevation="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="5dp">
+
+        <ImageButton
+            android:id="@+id/reaction_more"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_reaction_option"
+            android:contentDescription="@string/reaction_more"
+            android:src="@drawable/ic_emoji"
+            app:tint="@color/tf_icon" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/action_card"
+        android:layout_width="220dp"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_action_card"
+        android:elevation="6dp"
+        android:orientation="vertical"
+        android:paddingVertical="6dp">
+
+        <TextView
+            android:id="@+id/action_reply"
+            style="@style/Talkflow.ActionRow"
+            android:text="@string/action_reply"
+            app:drawableStartCompat="@drawable/ic_reply" />
+
+        <TextView
+            android:id="@+id/action_copy"
+            style="@style/Talkflow.ActionRow"
+            android:text="@string/action_copy"
+            app:drawableStartCompat="@drawable/ic_copy" />
+
+        <TextView
+            android:id="@+id/action_save"
+            style="@style/Talkflow.ActionRow"
+            android:text="@string/action_save_to_saved"
+            app:drawableStartCompat="@drawable/ic_bookmark" />
+
+        <TextView
+            android:id="@+id/action_delete"
+            style="@style/Talkflow.ActionRow"
+            android:text="@string/action_delete"
+            android:textColor="@color/tf_danger"
+            app:drawableStartCompat="@drawable/ic_delete"
+            app:drawableTint="@color/tf_danger" />
+    </LinearLayout>
+</FrameLayout>

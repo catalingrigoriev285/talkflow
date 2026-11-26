@@ -173,9 +173,53 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
         NotificationManagerCompat.from(context).notify(notificationId, builder.build());
     }
 
-    /** Clears a chat's notification, e.g. when the chat is opened. */
+    /** Clears a chat's notifications (messages and reactions), e.g. when the chat is opened. */
     static void cancelChatNotification(Context context, String chatId) {
         NotificationManagerCompat.from(context).cancel(chatId.hashCode());
+        NotificationManagerCompat.from(context).cancel(reactionNotificationId(chatId));
+    }
+
+    private static int reactionNotificationId(String chatId) {
+        return ("reaction:" + chatId).hashCode();
+    }
+
+    /** "Alex reacted 👍 to: hi", following the same settings as message notifications. */
+    static void showReactionNotification(Context appContext, String chatId, @Nullable String reactorName,
+                                         String emoji, String text) {
+        Context context = SettingsActivity.localized(appContext);
+        if (!NotificationSettingsActivity.isEnabled(context)) return;
+        if (chatId.equals(ChatActivity.openChatId)) return; // they can see it already
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        String name = reactorName == null || reactorName.isEmpty()
+                ? context.getString(R.string.app_name) : reactorName;
+        String body = NotificationSettingsActivity.showPreview(context) && !text.isEmpty()
+                ? context.getString(R.string.notification_reaction, emoji, text)
+                : context.getString(R.string.notification_reaction_no_preview, emoji);
+        int id = reactionNotificationId(chatId);
+        Intent open = new Intent(context, ChatActivity.class)
+                .putExtra(ChatActivity.EXTRA_CHAT_ID, chatId)
+                .putExtra(ChatActivity.EXTRA_NAME, name);
+        PendingIntent contentIntent = TaskStackBuilder.create(context)
+                .addNextIntentWithParentStack(open)
+                .getPendingIntent(id, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, ensureChannel(context))
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.tf_primary))
+                .setLargeIcon(avatarBitmap(context, name))
+                .setContentTitle(name)
+                .setContentText(body)
+                .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(contentIntent)
+                .setAutoCancel(true);
+        int defaults = NotificationCompat.DEFAULT_LIGHTS;
+        if (NotificationSettingsActivity.sound(context)) defaults |= NotificationCompat.DEFAULT_SOUND;
+        if (NotificationSettingsActivity.vibrate(context)) defaults |= NotificationCompat.DEFAULT_VIBRATE;
+        builder.setDefaults(defaults);
+        NotificationManagerCompat.from(context).notify(id, builder.build());
     }
 
     /** Continues the chat's existing notification so several messages stack like Telegram. */

@@ -61,10 +61,11 @@ import java.util.Map;
  *                                lastMessageAt, lastSenderId, unread {uid: count},
  *                                typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts},
  *                                call {id, callerId, video, startedAt} (while a call rings / runs)
+ *                                reaction {by, emoji, messageId, text, at} (latest reaction)
  * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
  *                                mediaId, mediaParts, width, height, durationMs, fileName, fileSize,
  *                                mimeType, replyTo {id, senderId, text}, deleted, deletedFor [uid],
- *                                callId, video, callStatus
+ *                                callId, video, callStatus, reactions {uid: emoji}
  * chats/{chatId}/media/{id}      senderId, data (bytes), createdAt
  * chats/{chatId}/calls/{id}      callerId, calleeId, video, status, offer, answer, ringing,
  *                                cameraOff {uid: bool}, createdAt, answeredAt, endedAt

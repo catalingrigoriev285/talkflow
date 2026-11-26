@@ -41,4 +41,8 @@
     <color name="tf_call_icon_on">#111B21</color>
     <color name="tf_call_text_secondary">#B3FFFFFF</color>
     <color name="tf_call_accept">#1DAA61</color>
+
+    <!-- Reactions: chips under messages and the long-press bar. -->
+    <color name="tf_reaction_chip">#263390EC</color>
+    <color name="tf_reaction_chip_text">#1F6FBF</color>
 </resources>

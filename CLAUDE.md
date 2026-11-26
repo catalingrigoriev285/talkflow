@@ -62,11 +62,13 @@ avatars/{uid}                  data (JPEG bytes ≤ 200 KB), updatedAt
 chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessage,
                                lastMessageAt, lastSenderId, unread {uid: count},
                                typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts},
-                               call {id, callerId, video, startedAt}   (ring marker, only while a call is on)
+                               call {id, callerId, video, startedAt}   (ring marker, only while a call is on),
+                               reaction {by, emoji, messageId, text, at}   (latest reaction, for notifications)
 chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
                                mediaId, mediaParts, width, height, durationMs, fileName, fileSize, mimeType,
                                replyTo {id, senderId, text}, deleted, deletedFor [uid],
-                               callId, video, callStatus (answered|missed|declined|busy)
+                               callId, video, callStatus (answered|missed|declined|busy),
+                               reactions {uid: emoji}
 chats/{chatId}/media/{id}      senderId, data (bytes ≤ 950 000), createdAt, parts (if split; then {id}_1…{id}_n-1 hold the rest)
 chats/{chatId}/calls/{id}      callerId, calleeId, video, status (ringing|accepted|declined|busy|
                                cancelled|ended), offer, answer (SDP), ringing, cameraOff {uid: bool},
@@ -78,7 +80,7 @@ fcmTokens/{uid}                tokens [fcm token, ...]   (only used with the Clo
 Client code and `firestore.rules` depend on each other; change them together:
 - **Chat id = the two uids sorted and joined with `_`** (`BaseActivity.chatIdFor`/`membersFor`). Rules derive membership by splitting the id and require `members` to be in that sorted order.
 - **Privacy and search** (`Profiles`): `users` can only be read one doc at a time (`list` is denied), so nobody can dump or query profiles. Email and phone appear in `users/{uid}` only while shown (`Profiles.apply` adds/removes them; email is hidden by default). People are found by exact key only: `usernames/{lowercase}` or `lookups/e:<email>` / `lookups/p:<digits>` (`Profiles.find`). The rules allow an email lookup only for your own auth email; phone numbers aren't verified, so the first account to claim a number owns its lookup. A `username` on the profile must match a claim (`getAfter`, checked only when it changes); `Profiles.setUsername` claims, frees and updates in one batch. `Profiles.migrate` (from `ensureProfile`) moves pre-privacy accounts over once per device. Profile writes no longer carry the email.
-- Messages: text 0–4096 chars (must be non-empty for `type == text`; media types need `mediaId`, `call` entries need `callId`), `createdAt` must be `serverTimestamp()`. The only allowed updates are "delete for everyone" (sender sets `deleted: true` and blanks the content) and "delete for me" (a member adds their own uid to `deletedFor`).
+- Messages: text 0–4096 chars (must be non-empty for `type == text`; media types need `mediaId`, `call` entries need `callId`), `createdAt` must be `serverTimestamp()`. The only allowed updates are "delete for everyone" (sender sets `deleted: true` and blanks the content, reactions included), "delete for me" (a member adds their own uid to `deletedFor`) and "react" (a member sets or removes only their own `reactions.{uid}`, one emoji each).
 - Media bytes live in `chats/{id}/media/{mediaId}` (Firestore docs are capped at 1 MiB; each doc holds ≤900 KB, images are re-encoded to ≤1280px JPEG, voice is AAC 24 kbps capped at 3 min). `MessageSender` splits bigger media (video circles, ≤3 MB) into `{id}`, `{id}_1`… with `parts`/`mediaParts`, and `MediaRepository.load` reassembles it. Every profile write must include the email, including presence heartbeats and avatar `photoVersion` bumps.
 - Sending (`ChatActivity.sendMessage`) is one `WriteBatch`: create the message + merge the chat doc (preview fields, `unread.{otherUid}` incremented). The chat doc is created lazily on first message. The open chat resets the reader's own `unread` counter; "read by other" ticks come from the other member's counter being 0.
 
@@ -100,6 +102,10 @@ Voice and video calls are peer-to-peer WebRTC (`io.getstream:stream-webrtc-andro
 - `CallService` is a `microphone|camera` foreground service with the ongoing `CallStyle` notification; it must be started from `CallActivity` while visible (Android 14 while-in-use rule). `CallActionReceiver` handles Decline / Hang up from notifications.
 - **Spark limitation:** a call only rings while the callee's process is alive (app open or recently used, or "Instant notifications" on). Otherwise they get the missed-call entry/notification later via `MessageCheckWorker`.
 - NAT traversal: Google STUN by default. An optional TURN relay is read at build time from `local.properties` (`turn.urls` comma-separated, `turn.username`, `turn.password`) into `BuildConfig.TURN_*`; without it some calls (e.g. both phones on strict mobile NATs) can't connect.
+
+### Reactions
+
+Long-press opens `MessageActions` (a dimmed dialog: quick-reaction bar above the bubble, "+" for the full emoji picker, and the Reply/Copy/Save/Delete card below; both flip or stack to stay on screen). Double-tapping a bubble toggles 👍. `ChatActivity.react` toggles my one reaction and, on someone else's message, writes `chats/{id}.reaction`, which `MessageNotifier` turns into "X: Reacted 👍 to: …" (fresh within 30 min, once per reaction; not unread). `MessageAdapter.bindReactions` shows chips at the end of the bubble, with end padding so the overlaid time sits on the same line.
 
 ### Video circles
 

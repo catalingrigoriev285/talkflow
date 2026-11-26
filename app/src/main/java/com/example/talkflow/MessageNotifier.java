@@ -25,6 +25,7 @@ import java.util.Map;
 final class MessageNotifier {
 
     private static final String PREFS = "notified_chats";
+    private static final long REACTION_FRESH_MS = 30 * 60 * 1000L;
 
     /** True while the chat list is on screen: new messages are visible there, no need to notify. */
     static volatile boolean chatListVisible;
@@ -70,6 +71,7 @@ final class MessageNotifier {
         boolean appVisible = appInForeground;
         for (DocumentSnapshot chat : chats) {
             if (live) CallManager.onChatSnapshot(context, chat, myUid);
+            notifyReaction(context, chat, myUid, prefs);
             Date last = chat.getDate("lastMessageAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
             String sender = chat.getString("lastSenderId");
             if (last == null || sender == null || sender.equals(myUid)) continue;
@@ -88,6 +90,27 @@ final class MessageNotifier {
             TalkflowMessagingService.showMessageNotification(context, chat.getId(),
                     nameOf(chat, sender), chat.getString("lastMessage"));
         }
+    }
+
+    /** "Alex reacted 👍 to: hi" when the other person reacted to my message. */
+    @SuppressWarnings("unchecked")
+    private static void notifyReaction(Context context, DocumentSnapshot chat, String myUid, SharedPreferences prefs) {
+        Object raw = chat.get("reaction");
+        if (!(raw instanceof Map)) return;
+        Map<String, Object> reaction = (Map<String, Object>) raw;
+        Object by = reaction.get("by");
+        Object emoji = reaction.get("emoji");
+        if (!(by instanceof String) || !(emoji instanceof String) || by.equals(myUid)) return;
+        Date at = chat.getDate("reaction.at", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
+        if (at == null) return;
+        String key = "reaction_" + chat.getId();
+        if (at.getTime() <= prefs.getLong(key, 0)) return;
+        prefs.edit().putLong(key, at.getTime()).apply();
+        // Old reactions (e.g. right after installing) aren't news.
+        if (System.currentTimeMillis() - at.getTime() > REACTION_FRESH_MS) return;
+        Object text = reaction.get("text");
+        TalkflowMessagingService.showReactionNotification(context, chat.getId(),
+                nameOf(chat, (String) by), (String) emoji, text instanceof String ? (String) text : "");
     }
 
     /** Records that this device has received the chat's latest message (grey double tick). */

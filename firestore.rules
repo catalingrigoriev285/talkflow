@@ -89,8 +89,8 @@ service cloud.firestore {
       allow create: if isChatMember(chatId)
         && request.resource.data.members.size() == 2
         && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1];
-      // Members may change previews, counters, names, typing, delivered, clearedAt and
-      // the ring marker of a call in progress (call).
+      // Members may change previews, counters, names, typing, delivered, clearedAt, the ring
+      // marker of a call in progress (call) and the latest reaction (reaction).
       allow update: if isChatMember(chatId)
         && request.resource.data.members == resource.data.members;
       allow delete: if false;
@@ -107,6 +107,15 @@ service cloud.firestore {
                 || (type == 'call' && d.callId is string));
         }
 
+        function validReaction() {
+          let before = resource.data.get('reactions', {});
+          let after = request.resource.data.get('reactions', {});
+          return after is map
+            && after.diff(before).affectedKeys().hasOnly([request.auth.uid])
+            && (!(request.auth.uid in after)
+                || (after[request.auth.uid] is string && after[request.auth.uid].size() <= 16));
+        }
+
         allow read: if isChatMember(chatId);
         allow create: if isChatMember(chatId) && validNew(request.resource.data);
         allow update: if isChatMember(chatId) && (
@@ -116,13 +125,16 @@ service cloud.firestore {
             && request.resource.data.get('text', '') == ''
             && changedOnly(['deleted', 'text', 'mediaId', 'replyTo', 'width', 'height',
                             'durationMs', 'fileName', 'fileSize', 'mimeType',
-                            'callId', 'video', 'callStatus', 'mediaParts']))
+                            'callId', 'video', 'callStatus', 'mediaParts', 'reactions']))
           ||
           // Delete for me: a member adds only their own uid to deletedFor.
           (changedOnly(['deletedFor'])
             && request.resource.data.deletedFor.toSet()
                  .difference(resource.data.get('deletedFor', []).toSet())
                  == [request.auth.uid].toSet())
+          ||
+          // React: a member sets, changes or removes only their own reactions.{uid} (one emoji).
+          (changedOnly(['reactions']) && validReaction())
         );
         allow delete: if false;
       }

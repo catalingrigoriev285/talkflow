@@ -293,4 +293,10 @@
     <string name="record_video_note">Record video message</string>
     <string name="hold_to_record_video">Hold to record a video message, tap to switch to voice</string>
     <string name="preview_video_note">📹 Video message (%1$s)</string>
+
+    <!-- Reactions -->
+    <string name="reaction_more">More reactions</string>
+    <string name="reaction_with">React with %1$s</string>
+    <string name="notification_reaction">Reacted %1$s to: %2$s</string>
+    <string name="notification_reaction_no_preview">Reacted %1$s to your message</string>
 </resources>

@@ -29,7 +29,6 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
-import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -542,6 +541,12 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         m.fileSize = size == null ? 0 : size;
         m.mimeType = doc.getString("mimeType");
         m.mediaParts = intOf(doc.getLong("mediaParts"));
+        Object reactions = doc.get("reactions");
+        if (reactions instanceof Map) {
+            for (Map.Entry<String, Object> entry : ((Map<String, Object>) reactions).entrySet()) {
+                if (entry.getValue() instanceof String) m.reactions.put(entry.getKey(), (String) entry.getValue());
+            }
+        }
         m.callStatus = doc.getString("callStatus");
         m.video = Boolean.TRUE.equals(doc.getBoolean("video"));
         Map<String, Object> reply = (Map<String, Object>) doc.get("replyTo");
@@ -1093,28 +1098,79 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
 
     @Override
     public void onMessageLongPress(Message m, View anchor) {
-        PopupMenu popup = new PopupMenu(this, anchor);
-        popup.inflate(R.menu.menu_message);
         boolean call = Message.CALL.equals(m.kind);
-        popup.getMenu().findItem(R.id.message_reply).setVisible(!m.deleted && !call);
-        popup.getMenu().findItem(R.id.message_copy).setVisible(!m.deleted && m.hasText());
-        popup.getMenu().findItem(R.id.message_save).setVisible(!m.deleted && !saved && !call);
-        popup.setOnMenuItemClickListener(item -> {
-            int id = item.getItemId();
-            if (id == R.id.message_reply) {
+        MessageActions.Options options = new MessageActions.Options();
+        options.outgoing = m.type == Message.OUT;
+        options.canReact = !m.deleted && m.id != null;
+        options.canReply = !m.deleted && !call;
+        options.canCopy = !m.deleted && m.hasText();
+        options.canSave = !m.deleted && !saved && !call;
+        options.myReaction = m.reactions.get(user.getUid());
+        anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        MessageActions.show(this, anchor, options, new MessageActions.Callback() {
+            @Override
+            public void onReact(String emoji) {
+                react(m, emoji);
+            }
+
+            @Override
+            public void onReply() {
                 startReply(m);
-            } else if (id == R.id.message_copy) {
+            }
+
+            @Override
+            public void onCopy() {
                 ClipboardManager clipboard = getSystemService(ClipboardManager.class);
                 clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), m.text));
-                Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show();
-            } else if (id == R.id.message_save) {
+                Toast.makeText(ChatActivity.this, R.string.copied, Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onSave() {
                 saveToSavedMessages(m);
-            } else if (id == R.id.message_delete) {
+            }
+
+            @Override
+            public void onDelete() {
                 confirmDelete(m);
             }
-            return true;
         });
-        popup.show();
+    }
+
+    @Override
+    public void onReactionClick(Message m, String emoji) {
+        react(m, emoji);
+    }
+
+    @Override
+    public void onMessageDoubleTap(Message m) {
+        react(m, MessageActions.DOUBLE_TAP);
+    }
+
+    /**
+     * Sets my reaction (one per person), or removes it when it is the same emoji. Reacting to
+     * the other person's message also records it on the chat so they get notified.
+     */
+    private void react(Message m, String emoji) {
+        if (m.deleted || m.id == null) return;
+        String me = user.getUid();
+        boolean remove = emoji.equals(m.reactions.get(me));
+        WriteBatch batch = db.batch();
+        batch.update(chatRef.collection(MESSAGES).document(m.id),
+                FieldPath.of("reactions", me), remove ? FieldValue.delete() : emoji);
+        if (!remove && !saved && !me.equals(m.senderId)) {
+            Map<String, Object> reaction = new HashMap<>();
+            reaction.put("by", me);
+            reaction.put("emoji", emoji);
+            reaction.put("messageId", m.id);
+            reaction.put("text", snippet(m));
+            reaction.put("at", FieldValue.serverTimestamp());
+            batch.update(chatRef, "reaction", reaction);
+        }
+        if (!remove) adapter.animateReaction(m.id);
+        messageList.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        batch.commit().addOnFailureListener(e ->
+                Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
     }
 
     private void startReply(Message m) {
@@ -1158,7 +1214,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         updates.put("deleted", true);
         updates.put("text", "");
         for (String field : new String[]{"mediaId", "replyTo", "width", "height", "durationMs",
-                "fileName", "fileSize", "mimeType", "callId", "video", "callStatus", "mediaParts"}) {
+                "fileName", "fileSize", "mimeType", "callId", "video", "callStatus", "mediaParts", "reactions"}) {
             updates.put(field, FieldValue.delete());
         }
         WriteBatch batch = db.batch();

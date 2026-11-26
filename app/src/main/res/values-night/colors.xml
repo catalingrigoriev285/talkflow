@@ -28,4 +28,8 @@
     <color name="tf_input_bar">#00000000</color>
     <color name="tf_quote_bg">#1FFFFFFF</color>
     <color name="tf_input_field">#1F2C34</color>
+
+    <!-- Reactions: chips under messages and the long-press bar. -->
+    <color name="tf_reaction_chip">#335EB5F7</color>
+    <color name="tf_reaction_chip_text">#9FD3FF</color>
 </resources>

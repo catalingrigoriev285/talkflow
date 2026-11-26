@@ -274,4 +274,17 @@
         <item name="android:textColor">@color/tf_text_secondary</item>
         <item name="android:textSize">13sp</item>
     </style>
+    <!-- A row of the long-press actions card. -->
+    <style name="Talkflow.ActionRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:drawablePadding">18dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:textColor">@color/tf_text_primary</item>
+        <item name="android:textSize">16sp</item>
+        <item name="drawableTint">@color/tf_icon</item>
+    </style>
 </resources>

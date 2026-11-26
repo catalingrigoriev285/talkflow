@@ -294,4 +294,10 @@
     <string name="record_video_note">Înregistrează mesaj video</string>
     <string name="hold_to_record_video">Ține apăsat pentru a înregistra un mesaj video, atinge pentru a trece la voce</string>
     <string name="preview_video_note">📹 Mesaj video (%1$s)</string>
+
+    <!-- Reactions -->
+    <string name="reaction_more">Mai multe reacții</string>
+    <string name="reaction_with">Reacționează cu %1$s</string>
+    <string name="notification_reaction">A reacționat cu %1$s la: %2$s</string>
+    <string name="notification_reaction_no_preview">A reacționat cu %1$s la mesajul tău</string>
 </resources>
