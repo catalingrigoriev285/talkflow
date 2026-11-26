@@ -30,7 +30,7 @@ cd functions && npm run logs            # function logs
 
 Tests are only the generated examples; there is no real test suite and no JS linter configured for `functions/`.
 
-Build setup: AGP 9.x with version catalog (`gradle/libs.versions.toml`), `compileSdk`/`targetSdk` 37, `minSdk` 24, Java 11. Release builds use AGP's `optimization {}` block; R8 keep rules live in `app/src/main/keepRules/`, not `proguard-rules.pro`. `app/google-services.json` is committed.
+Build setup: AGP 9.x with version catalog (`gradle/libs.versions.toml`), `compileSdk`/`targetSdk` 37, `minSdk` 24, Java 11. Release builds use AGP's `optimization {}` block; R8 keep rules live in `app/src/main/keepRules/`, not `proguard-rules.pro`. `app/google-services.json` is gitignored; download it from the Firebase console (project `talkflow-158c6`) into `app/` before building.
 
 ## Architecture
 
