@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.feed.Feed;
 import com.example.talkflow.media.MediaRepository;
 import com.example.talkflow.profile.Profiles;
 
@@ -29,6 +30,7 @@ public class PrivacySettingsActivity extends BaseActivity {
 
     private static final String PREFS = "talkflow_privacy";
     private static final String KEY_SHARE_TYPING = "share_typing";
+    private static final String KEY_SHARE_ACTIVITY = "share_activity";
 
     private FirebaseUser user;
     private Profiles.Privacy privacy = new Profiles.Privacy();
@@ -37,6 +39,7 @@ public class PrivacySettingsActivity extends BaseActivity {
     private MaterialSwitch findEmail;
     private MaterialSwitch findPhone;
     private MaterialSwitch shareTyping;
+    private MaterialSwitch shareActivity;
     /** Ignore switch callbacks while showing the stored values. */
     private boolean binding;
 
@@ -69,6 +72,14 @@ public class PrivacySettingsActivity extends BaseActivity {
             if (!binding) change(p -> p.shareTyping = checked);
         });
         findViewById(R.id.row_share_typing).setOnClickListener(v -> shareTyping.toggle());
+        shareActivity = findViewById(R.id.switch_share_activity);
+        shareActivity.setOnCheckedChangeListener((b, checked) -> {
+            if (binding) return;
+            change(p -> p.shareActivity = checked);
+            // What was shared so far goes with it; posts are made on purpose and stay.
+            if (!checked) Feed.deleteEvents(user.getUid());
+        });
+        findViewById(R.id.row_share_activity).setOnClickListener(v -> shareActivity.toggle());
         bind();
     }
 
@@ -97,8 +108,10 @@ public class PrivacySettingsActivity extends BaseActivity {
         findEmail.setChecked(privacy.findByEmail);
         findPhone.setChecked(privacy.findByPhone);
         shareTyping.setChecked(privacy.shareTyping);
+        shareActivity.setChecked(privacy.shareActivity);
         binding = false;
         cacheShareTyping(this, privacy.shareTyping);
+        cacheShareActivity(this, privacy.shareActivity);
     }
 
     /** Whether I share my typing, as last seen in my profile: the chat screen reads it on every key. */
@@ -108,6 +121,23 @@ public class PrivacySettingsActivity extends BaseActivity {
 
     public static void cacheShareTyping(Context context, boolean share) {
         if (share != shareTyping(context)) prefs(context).edit().putBoolean(KEY_SHARE_TYPING, share).apply();
+    }
+
+    /**
+     * Whether my new photo, status and stories go to the activity feed, as last seen in my
+     * profile. On unless turned off; read by {@link Feed} wherever such a change is saved.
+     */
+    public static boolean shareActivity(Context context) {
+        return prefs(context).getBoolean(KEY_SHARE_ACTIVITY, true);
+    }
+
+    public static void cacheShareActivity(Context context, boolean share) {
+        if (share != shareActivity(context)) prefs(context).edit().putBoolean(KEY_SHARE_ACTIVITY, share).apply();
+    }
+
+    /** Forgets the cached choices (sign-out): the next account has its own. */
+    public static void clearCache(Context context) {
+        prefs(context).edit().clear().apply();
     }
 
     private static SharedPreferences prefs(Context context) {

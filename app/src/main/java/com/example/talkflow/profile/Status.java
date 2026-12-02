@@ -1,13 +1,17 @@
 package com.example.talkflow.profile;
 
+import android.content.Context;
+
 import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
+import com.example.talkflow.feed.Feed;
 
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.util.Date;
 import java.util.HashMap;
@@ -55,19 +59,29 @@ public final class Status {
         return emoji.isEmpty() ? text : text.isEmpty() ? emoji : emoji + " " + text;
     }
 
-    /** Sets my status; null or an empty one removes it. */
-    public static com.google.android.gms.tasks.Task<Void> save(String uid, @Nullable Status status) {
+    /**
+     * Sets my status; null or an empty one removes it. The activity feed's "set a status"
+     * event is written or taken back in the same batch (see {@link Feed}).
+     */
+    public static com.google.android.gms.tasks.Task<Void> save(Context context, String uid, @Nullable Status status) {
         Map<String, Object> data = new HashMap<>();
+        WriteBatch batch = FirebaseFirestore.getInstance().batch();
+        boolean removed = false;
         if (status == null || status.isEmpty()) {
             data.put("status", FieldValue.delete());
+            removed = Feed.removeEvent(context, batch, uid, Feed.STATUS);
         } else {
+            Feed.addStatusEvent(context, batch, uid, status.emoji, status.text, status.until);
             Map<String, Object> map = new HashMap<>();
             map.put("emoji", status.emoji);
             map.put("text", status.text);
             if (status.until != null) map.put("until", new com.google.firebase.Timestamp(status.until));
             data.put("status", map);
         }
-        return FirebaseFirestore.getInstance().collection(BaseActivity.USERS).document(uid)
-                .set(data, SetOptions.merge());
+        batch.set(FirebaseFirestore.getInstance().collection(BaseActivity.USERS).document(uid),
+                data, SetOptions.merge());
+        com.google.android.gms.tasks.Task<Void> done = batch.commit();
+        if (removed) Feed.touch(uid);
+        return done;
     }
 }

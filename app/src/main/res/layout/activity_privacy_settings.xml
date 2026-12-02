@@ -184,6 +184,47 @@
             <TextView
                 style="@style/Talkflow.SettingsHint"
                 android:text="@string/privacy_share_typing_hint" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/tf_background"
+                android:orientation="vertical"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    style="@style/Talkflow.SectionHeader"
+                    android:text="@string/privacy_section_activity" />
+
+                <LinearLayout
+                    android:id="@+id/row_share_activity"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingEnd="16dp">
+
+                    <TextView
+                        style="@style/Talkflow.SettingsRow"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:clickable="false"
+                        android:drawableStart="@drawable/ic_feed"
+                        android:focusable="false"
+                        android:text="@string/privacy_share_activity" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switch_share_activity"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/Talkflow.SettingsHint"
+                android:text="@string/privacy_share_activity_hint" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

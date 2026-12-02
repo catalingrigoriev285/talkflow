@@ -124,6 +124,10 @@
             android:exported="false"
             android:parentActivityName=".chat.ChatListActivity" />
         <activity
+            android:name=".feed.FeedActivity"
+            android:exported="false"
+            android:parentActivityName=".chat.ChatListActivity" />
+        <activity
             android:name=".settings.DataStorageActivity"
             android:exported="false"
             android:parentActivityName=".settings.SettingsActivity" />

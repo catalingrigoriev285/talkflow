@@ -28,6 +28,7 @@ import androidx.core.view.WindowCompat;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.feed.Feed;
 import com.example.talkflow.media.MediaRepository;
 import com.example.talkflow.media.VideoNoteRecorder;
 
@@ -42,10 +43,14 @@ import java.util.Map;
  * Makes a story: a photo from the gallery or the camera, a video recorded here (up to 30 s,
  * with the video circles' recorder, so it stays small enough for Firestore) or a text on a
  * coloured background. Photos and videos can have a caption.
+ *
+ * The same screen makes a post for the activity feed ({@link #EXTRA_POST}): a photo or a
+ * text, no video, published with {@link Feed#post} and kept until it is deleted.
  */
 public class StoryComposeActivity extends BaseActivity {
 
     private static final String EXTRA_MODE = "mode";
+    private static final String EXTRA_POST = "post";
     private static final int GALLERY = 0;
     private static final int CAMERA = 1;
     private static final int VIDEO = 2;
@@ -54,6 +59,8 @@ public class StoryComposeActivity extends BaseActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FirebaseUser user;
     private int mode;
+    /** Making a feed post instead of a story. */
+    private boolean forFeed;
     private Uri cameraUri;
     @Nullable
     private MediaRepository.Image photo;
@@ -109,15 +116,23 @@ public class StoryComposeActivity extends BaseActivity {
      * @param onDismiss runs when the sheet closes, picked or not
      */
     public static void showNewSheet(Activity activity, @Nullable Runnable onChosen, @Nullable Runnable onDismiss) {
+        showNewSheet(activity, false, onChosen, onDismiss);
+    }
+
+    /** @param post the sheet is for a feed post: Gallery, Camera, Text */
+    public static void showNewSheet(Activity activity, boolean post,
+                                    @Nullable Runnable onChosen, @Nullable Runnable onDismiss) {
         BottomSheetDialog sheet = new BottomSheetDialog(activity);
         View view = activity.getLayoutInflater().inflate(R.layout.sheet_story_new, (ViewGroup) null, false);
+        if (post) view.findViewById(R.id.story_new_video).setVisibility(View.GONE);
         int[] options = {R.id.story_new_gallery, R.id.story_new_camera, R.id.story_new_video, R.id.story_new_text};
         for (int i = 0; i < options.length; i++) {
             int chosen = i; // the option order is the mode order
             view.findViewById(options[i]).setOnClickListener(v -> {
                 sheet.dismiss();
                 activity.startActivity(new Intent(activity, StoryComposeActivity.class)
-                        .putExtra(EXTRA_MODE, chosen));
+                        .putExtra(EXTRA_MODE, chosen)
+                        .putExtra(EXTRA_POST, post));
                 if (onChosen != null) onChosen.run();
             });
         }
@@ -137,6 +152,8 @@ public class StoryComposeActivity extends BaseActivity {
             return;
         }
         mode = getIntent().getIntExtra(EXTRA_MODE, TEXT);
+        forFeed = getIntent().getBooleanExtra(EXTRA_POST, false);
+        if (forFeed && mode == VIDEO) mode = TEXT; // posts have no video
         if (mode == TEXT) {
             getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
                     | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -151,6 +168,10 @@ public class StoryComposeActivity extends BaseActivity {
         caption = findViewById(R.id.compose_caption);
         timer = findViewById(R.id.compose_timer);
         record = findViewById(R.id.compose_record);
+        if (forFeed) {
+            textField.setHint(R.string.feed_post_hint);
+            findViewById(R.id.compose_send).setContentDescription(getString(R.string.feed_post));
+        }
         findViewById(R.id.compose_close).setOnClickListener(v -> finish());
         findViewById(R.id.compose_send).setOnClickListener(v -> post());
         findViewById(R.id.compose_flip).setOnClickListener(v -> {
@@ -227,7 +248,9 @@ public class StoryComposeActivity extends BaseActivity {
             MediaRepository.Image image = null;
             android.graphics.Bitmap bitmap = null;
             try {
-                image = MediaRepository.compressImage(app, uri);
+                image = forFeed
+                        ? MediaRepository.compressImage(app, uri, Feed.PHOTO_SIDE, Feed.PHOTO_BYTES)
+                        : MediaRepository.compressImage(app, uri);
                 bitmap = MediaRepository.decodeBytes(image.bytes, 2048);
             } catch (Exception ignored) {
                 // reported below
@@ -365,9 +388,11 @@ public class StoryComposeActivity extends BaseActivity {
             return;
         }
         Context app = getApplicationContext();
-        Stories.post(app, user.getUid(), fields, media).addOnFailureListener(e ->
-                Toast.makeText(app, authErrorMessage(app, e), Toast.LENGTH_LONG).show());
-        Toast.makeText(this, R.string.story_posted, Toast.LENGTH_SHORT).show();
+        if (forFeed) fields.remove("type"); // a post is a post, whatever it holds
+        (forFeed ? Feed.post(app, user.getUid(), fields, media) : Stories.post(app, user.getUid(), fields, media))
+                .addOnFailureListener(e ->
+                        Toast.makeText(app, authErrorMessage(app, e), Toast.LENGTH_LONG).show());
+        Toast.makeText(this, forFeed ? R.string.feed_posted : R.string.story_posted, Toast.LENGTH_SHORT).show();
         finish();
     }
 }

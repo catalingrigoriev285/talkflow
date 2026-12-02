@@ -1,0 +1,28 @@
+[debug] [2026-12-02T20:06:38.208Z] ----------------------------------------------------------------------
+[debug] [2026-12-02T20:06:38.213Z] Command:       /opt/homebrew/Cellar/node/26.5.0/bin/node /opt/homebrew/bin/firebase deploy --only firestore:rules
+[debug] [2026-12-02T20:06:38.213Z] CLI Version:   15.36.0
+[debug] [2026-12-02T20:06:38.213Z] Platform:      darwin
+[debug] [2026-12-02T20:06:38.214Z] Node Version:  v26.5.0
+[debug] [2026-12-02T20:06:38.214Z] Detected Agent: unknown
+[debug] [2026-12-02T20:06:38.214Z] Time:          Wed Dec 02 2026 22:06:38 GMT+0200 (Eastern European Standard Time)
+[debug] [2026-12-02T20:06:38.214Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-02T20:06:38.910Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-02T20:06:38.910Z] > authorizing via signed-in user (catalingrigoriev50@gmail.com)
+[debug] [2026-12-02T20:06:38.911Z] [iam] checking project talkflow-158c6 for permissions ["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]
+[debug] [2026-12-02T20:06:38.918Z] Checked if tokens are valid: true, expires at: 1796244839444
+[debug] [2026-12-02T20:06:38.918Z] Checked if tokens are valid: true, expires at: 1796244839444
+[debug] [2026-12-02T20:06:38.918Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/talkflow-158c6:testIamPermissions [none]
+[debug] [2026-12-02T20:06:38.918Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/talkflow-158c6:testIamPermissions  x-goog-user-project=talkflow-158c6
+[debug] [2026-12-02T20:06:38.918Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/talkflow-158c6:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[debug] [2026-12-02T20:06:39.922Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/talkflow-158c6:testIamPermissions 200
+[debug] [2026-12-02T20:06:39.922Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/talkflow-158c6:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[info] 
+[info] === Deploying to 'talkflow-158c6'...
+[info] 
+[info] i  deploying firestore 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[debug] [2026-12-02T20:06:39.925Z] Checked if tokens are valid: true, expires at: 1796244839444
+[debug] [2026-12-02T20:06:39.926Z] Checked if tokens are valid: true, expires at: 1796244839444
+[debug] [2026-12-02T20:06:39.926Z] >>> [apiv2][query] GET https://firestore.googleapis.com/v1/projects/talkflow-158c6/databases/(default) [none]

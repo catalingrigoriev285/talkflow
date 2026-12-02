@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One item of the activity feed: who and when, then what (only the views that apply show). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="14dp">
+
+    <LinearLayout
+        android:id="@+id/feed_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp">
+
+        <TextView
+            android:id="@+id/avatar"
+            style="@style/Talkflow.Avatar"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:textSize="15sp"
+            tools:backgroundTint="#65AADD"
+            tools:text="AJ" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:singleLine="true"
+                android:textColor="@color/tf_text_primary"
+                android:textSize="16sp"
+                tools:text="Alice Johnson" />
+
+            <TextView
+                android:id="@+id/detail"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/tf_text_secondary"
+                android:textSize="13sp"
+                tools:text="updated their profile photo · 12:08" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- A photo post. -->
+    <ImageView
+        android:id="@+id/feed_photo"
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="2dp"
+        android:background="@drawable/bg_feed_card"
+        android:contentDescription="@string/photo"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <!-- A text post, on its colour. -->
+    <TextView
+        android:id="@+id/feed_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="2dp"
+        android:background="@drawable/bg_feed_card"
+        android:gravity="center"
+        android:lineSpacingExtra="3dp"
+        android:minHeight="150dp"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="28dp"
+        android:textColor="@color/white"
+        android:textIsSelectable="false"
+        android:textSize="20sp"
+        android:visibility="gone"
+        tools:text="Finally Friday" />
+
+    <!-- "has a new profile photo": the photo, large. -->
+    <TextView
+        android:id="@+id/feed_avatar_large"
+        style="@style/Talkflow.Avatar"
+        android:layout_width="132dp"
+        android:layout_height="132dp"
+        android:layout_marginStart="68dp"
+        android:layout_marginTop="2dp"
+        android:textSize="44sp"
+        android:visibility="gone" />
+
+    <!-- A caption, a status or what a story says. -->
+    <TextView
+        android:id="@+id/feed_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="6dp"
+        android:lineSpacingExtra="2dp"
+        android:textColor="@color/tf_text_primary"
+        android:textSize="16sp"
+        android:visibility="gone"
+        tools:text="🎧 Working" />
+
+    <TextView
+        android:id="@+id/feed_story"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:background="?attr/selectableItemBackground"
+        android:fontFamily="sans-serif-medium"
+        android:minHeight="40dp"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="10dp"
+        android:text="@string/feed_view_story"
+        android:textColor="@color/tf_primary"
+        android:textSize="15sp"
+        android:visibility="gone" />
+</LinearLayout>

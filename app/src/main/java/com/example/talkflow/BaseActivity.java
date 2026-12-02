@@ -70,6 +70,8 @@ import java.util.Map;
  *                                call {id, callerId, video, startedAt} (while a call rings / runs)
  *                                reaction {by, emoji, messageId, text, at} (latest reaction)
  *                                stories {uid: until when that member has a story}
+ *                                feed {uid: when that member's newest feed item was made},
+ *                                feedRev {uid: when that member last deleted a feed item}
  * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note|gift|sticker),
  *                                text, gift (catalog id), mediaId, mediaParts, width, height, durationMs, fileName, fileSize,
  *                                mimeType, replyTo {id, senderId, text}, deleted, deletedFor [uid],
@@ -83,6 +85,9 @@ import java.util.Map;
  *                                durationMs, createdAt, expiresAt
  * stories/{uid}/media/{id}      senderId, data (bytes), createdAt, parts
  * stories/{uid}/views/{id}      {viewerUid: time} (who saw the story)
+ * feed/{uid}/items/{id}         type (photo|status|story|post), createdAt, text, emoji, until, bg, mediaId,
+ *                                width, height, expiresAt (activity feed, see feed.Feed)
+ * feed/{uid}/media/{id}         senderId, data (bytes), createdAt (a post's photo)
  * </pre>
  */
 public abstract class BaseActivity extends AppCompatActivity {

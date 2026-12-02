@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.feed.Feed;
 import com.example.talkflow.media.MediaRepository;
 
 import com.google.android.gms.tasks.Task;
@@ -170,15 +171,22 @@ public final class Stories {
         }
         item.put("createdAt", FieldValue.serverTimestamp());
         item.put("expiresAt", new Date(System.currentTimeMillis() + LIFETIME_MS));
-        batch.set(itemsRef(uid).document(), item);
+        DocumentReference story = itemsRef(uid).document();
+        batch.set(story, item);
+        // The activity feed's "added a story", under the story's id.
+        Object text = fields.get("text");
+        Feed.addStoryEvent(context, batch, uid, story.getId(), LIFETIME_MS, text instanceof String ? (String) text : null);
         return batch.commit();
     }
 
-    /** Deletes my story with its media and its list of viewers. */
-    public static Task<Void> delete(String uid, Item item) {
+    /** Deletes my story with its media, its list of viewers and its entry in the activity feed. */
+    public static Task<Void> delete(Context context, String uid, Item item) {
         WriteBatch batch = FirebaseFirestore.getInstance().batch();
         addDelete(batch, uid, item);
-        return batch.commit();
+        boolean hadEvent = Feed.removeEvent(context, batch, uid, item.id);
+        Task<Void> done = batch.commit();
+        if (hadEvent) Feed.touch(uid);
+        return done;
     }
 
     private static void addDelete(WriteBatch batch, String uid, Item item) {
@@ -191,7 +199,10 @@ public final class Stories {
         }
     }
 
-    /** Deletes those of my stories that are over a day old (nothing does it on the server). */
+    /**
+     * Deletes those of my stories that are over a day old (nothing does it on the server).
+     * Their feed events ran out with them and are cleaned up by {@link Feed#deleteExpired}.
+     */
     public static void deleteExpired(String uid, List<Item> mine) {
         WriteBatch batch = FirebaseFirestore.getInstance().batch();
         int writes = 0;

@@ -84,7 +84,7 @@ public final class ChatFlags {
         return muted.contains(chatId);
     }
 
-    static synchronized boolean isArchived(Context context, String chatId) {
+    public static synchronized boolean isArchived(Context context, String chatId) {
         load(context);
         return archived.contains(chatId);
     }

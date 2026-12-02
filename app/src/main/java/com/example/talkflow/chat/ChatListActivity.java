@@ -40,6 +40,8 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
 import com.example.talkflow.call.CallsActivity;
+import com.example.talkflow.feed.Feed;
+import com.example.talkflow.feed.FeedActivity;
 import com.example.talkflow.media.AvatarLoader;
 import com.example.talkflow.nearby.NearbyActivity;
 import com.example.talkflow.notifications.MessageNotifier;
@@ -114,6 +116,12 @@ public class ChatListActivity extends BaseActivity {
     /** My stories and my chats both came from the server, so their markers can be compared. */
     private boolean myStoriesSynced;
     private boolean chatsSynced;
+    private ListenerRegistration feedListener;
+    /** When my newest feed item was made (millis, 0 for none), once the server confirmed it. */
+    private long myFeedNewest;
+    private boolean myFeedSynced;
+    /** Someone I chat with has activity I haven't looked at: a dot on the menu. */
+    private boolean feedNew;
     private final ActivityResultLauncher<String> notificationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> { });
 
@@ -230,6 +238,7 @@ public class ChatListActivity extends BaseActivity {
         listenToChats();
         listenToProfile();
         listenToMyStories();
+        listenToMyFeed();
         handler.postDelayed(typingRefresh, 3_000);
     }
 
@@ -241,7 +250,9 @@ public class ChatListActivity extends BaseActivity {
         if (chatsListener != null) chatsListener.remove();
         if (profileListener != null) profileListener.remove();
         if (storiesListener != null) storiesListener.remove();
+        if (feedListener != null) feedListener.remove();
         myStoriesSynced = false;
+        myFeedSynced = false;
         chatsSynced = false;
         super.onStop();
     }
@@ -274,6 +285,7 @@ public class ChatListActivity extends BaseActivity {
                     }
                     chatsSynced = !snapshot.getMetadata().isFromCache();
                     syncStoryMarkers();
+                    syncFeedMarkers();
                     sortAndFilter(); // delivered receipts come from MessageNotifier's app-wide watcher
                 });
     }
@@ -305,6 +317,36 @@ public class ChatListActivity extends BaseActivity {
             if (!chat.saved) markers.put(chat.id, chat.myStory);
         }
         Stories.syncMarkers(user.getUid(), markers, Stories.until(myStories));
+    }
+
+    /**
+     * The newest item of my activity feed: the source of the {@code feed.{me}} marker of my
+     * chats (see {@link Feed}), and the moment to delete my events that ran out.
+     */
+    private void listenToMyFeed() {
+        String uid = user.getUid();
+        feedListener = Feed.newest(uid, 1).addSnapshotListener(MetadataChanges.INCLUDE, (snapshot, e) -> {
+            if (snapshot == null) return;
+            DocumentSnapshot newest = snapshot.isEmpty() ? null : snapshot.getDocuments().get(0);
+            // No estimate: the marker must be the server's time, so a pending write waits.
+            long at = newest == null ? 0 : Feed.millis(newest.get("createdAt"));
+            myFeedSynced = !snapshot.getMetadata().isFromCache() && !snapshot.getMetadata().hasPendingWrites()
+                    && (newest == null || at > 0);
+            if (!myFeedSynced) return;
+            myFeedNewest = at;
+            Feed.deleteExpired(this, uid, newest == null ? null : newest.getId());
+            syncFeedMarkers();
+        });
+    }
+
+    /** Like {@link #syncStoryMarkers}, for the activity feed. */
+    private void syncFeedMarkers() {
+        if (!myFeedSynced || !chatsSynced) return;
+        Map<String, Long> markers = new HashMap<>();
+        for (Chat chat : allChats) {
+            if (!chat.saved) markers.put(chat.id, chat.myFeed);
+        }
+        Feed.syncMarkers(user.getUid(), markers, myFeedNewest);
     }
 
     /** Opens the viewer on my own stories ({@code position} -1) or on someone in the row. */
@@ -367,11 +409,14 @@ public class ChatListActivity extends BaseActivity {
         boolean searching = !query.isEmpty();
         int archivedCount = 0;
         long now = System.currentTimeMillis();
+        long feedSeen = Feed.seenAt(this);
+        feedNew = false;
         chats.clear();
         rings.clear();
         for (Chat chat : allChats) {
             boolean archived = ChatFlags.isArchived(this, chat.id);
             if (archived) archivedCount++;
+            if (!archived && !chat.saved && chat.otherFeed > feedSeen) feedNew = true;
             if (!archived && !chat.saved && chat.otherStory > now) {
                 rings.add(new Ring(chat.otherUid, chat.name, chat.otherStory,
                         Stories.isUnseen(this, chat.otherUid, chat.otherStory)));
@@ -390,6 +435,7 @@ public class ChatListActivity extends BaseActivity {
             setArchivedMode(false); // the last one was unarchived
             return;
         }
+        updateFeedDot();
         // Stories not seen yet come first, then the newest.
         rings.sort((a, b) -> a.unseen != b.unseen ? (a.unseen ? -1 : 1) : Long.compare(b.until, a.until));
         int archivedRow = searching || showArchived ? 0 : archivedCount;
@@ -401,12 +447,24 @@ public class ChatListActivity extends BaseActivity {
         emptyView.setVisibility(chats.isEmpty() && archivedRow == 0 ? View.VISIBLE : View.GONE);
     }
 
+    /** The dot for new activity: on the drawer's "Activity" item and on the menu icon. */
+    private void updateFeedDot() {
+        NavigationView navView = findViewById(R.id.nav_view);
+        View dot = navView.getMenu().findItem(R.id.nav_feed).getActionView();
+        if (dot != null) dot.setVisibility(feedNew ? View.VISIBLE : View.INVISIBLE);
+        if (showArchived) return; // the icon is the back arrow
+        toolbar.setNavigationIcon(feedNew ? R.drawable.ic_menu_dot : R.drawable.ic_menu);
+        toolbar.setNavigationContentDescription(feedNew ? R.string.feed_menu_new : R.string.open_menu);
+    }
+
     private void setArchivedMode(boolean on) {
         showArchived = on;
         leaveArchived.setEnabled(on);
         toolbar.setTitle(on ? R.string.archived_chats : R.string.app_name);
-        toolbar.setNavigationIcon(on ? R.drawable.ic_arrow_back : R.drawable.ic_menu);
-        toolbar.setNavigationContentDescription(on ? R.string.back : R.string.open_menu);
+        if (on) {
+            toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
+            toolbar.setNavigationContentDescription(R.string.back);
+        }
         findViewById(R.id.new_message_fab).setVisibility(on ? View.GONE : View.VISIBLE);
         drawerLayout.setDrawerLockMode(on ? DrawerLayout.LOCK_MODE_LOCKED_CLOSED : DrawerLayout.LOCK_MODE_UNLOCKED);
         applyFilter();
@@ -439,7 +497,9 @@ public class ChatListActivity extends BaseActivity {
                 .addSnapshotListener((doc, e) -> {
                     if (doc != null && doc.exists() && !TextUtils.isEmpty(doc.getString("name"))) {
                         myName = doc.getString("name");
-                        PrivacySettingsActivity.cacheShareTyping(this, Profiles.Privacy.from(doc).shareTyping);
+                        Profiles.Privacy privacy = Profiles.Privacy.from(doc);
+                        PrivacySettingsActivity.cacheShareTyping(this, privacy.shareTyping);
+                        PrivacySettingsActivity.cacheShareActivity(this, privacy.shareActivity);
                         AvatarLoader.noteVersion(user.getUid(), doc.getLong("photoVersion"));
                         bindDrawerHeader();
                     }
@@ -461,6 +521,8 @@ public class ChatListActivity extends BaseActivity {
                 startActivity(new Intent(this, CallsActivity.class));
             } else if (id == R.id.nav_nearby) {
                 startActivity(new Intent(this, NearbyActivity.class));
+            } else if (id == R.id.nav_feed) {
+                startActivity(new Intent(this, FeedActivity.class));
             } else if (id == R.id.nav_invite) {
                 inviteFriends();
             }
@@ -528,6 +590,9 @@ public class ChatListActivity extends BaseActivity {
         /** Until when I / the other person have a story (millis), 0 for none. */
         long myStory;
         long otherStory;
+        /** When my / the other person's newest feed item was made (millis), 0 for none. */
+        long myFeed;
+        long otherFeed;
 
         /** Builds a row from a chats/{id} document as seen by {@code myUid}. */
         @SuppressWarnings("unchecked")
@@ -552,6 +617,8 @@ public class ChatListActivity extends BaseActivity {
                     DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
             c.myStory = millis(doc.get("stories." + myUid));
             c.otherStory = millis(doc.get("stories." + c.otherUid));
+            c.myFeed = millis(doc.get(Feed.FEED + "." + myUid));
+            c.otherFeed = millis(doc.get(Feed.FEED + "." + c.otherUid));
             return c;
         }
 

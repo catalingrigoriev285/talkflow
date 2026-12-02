@@ -65,6 +65,8 @@ public final class Profiles {
         public boolean findByPhone = true;
         /** Live typing preview: the other person sees my text while I write it. Off unless turned on. */
         public boolean shareTyping;
+        /** Activity feed: my new photo, status and stories are told to the people I chat with. */
+        public boolean shareActivity = true;
 
         @SuppressWarnings("unchecked")
         public static Privacy from(@Nullable DocumentSnapshot userDoc) {
@@ -77,6 +79,7 @@ public final class Profiles {
             if (map.get("findByEmail") instanceof Boolean) p.findByEmail = (Boolean) map.get("findByEmail");
             if (map.get("findByPhone") instanceof Boolean) p.findByPhone = (Boolean) map.get("findByPhone");
             if (map.get("shareTyping") instanceof Boolean) p.shareTyping = (Boolean) map.get("shareTyping");
+            if (map.get("shareActivity") instanceof Boolean) p.shareActivity = (Boolean) map.get("shareActivity");
             return p;
         }
 
@@ -87,6 +90,7 @@ public final class Profiles {
             map.put("findByEmail", findByEmail);
             map.put("findByPhone", findByPhone);
             map.put("shareTyping", shareTyping);
+            map.put("shareActivity", shareActivity);
             return map;
         }
     }

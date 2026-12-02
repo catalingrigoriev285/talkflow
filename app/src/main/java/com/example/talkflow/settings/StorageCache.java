@@ -13,6 +13,7 @@ import androidx.annotation.WorkerThread;
 
 import com.example.talkflow.MainActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.feed.Feed;
 import com.example.talkflow.media.AvatarLoader;
 import com.example.talkflow.media.MediaRepository;
 
@@ -166,6 +167,7 @@ public final class StorageCache {
             if (finished[0]) return;
             finished[0] = true;
             main.removeCallbacks(timeout);
+            Feed.clearFetched(app); // the feed's "already fetched" notes describe the old cache
             db.terminate()
                     .continueWithTask(t -> db.clearPersistence())
                     .addOnCompleteListener(cleared -> restart(app));

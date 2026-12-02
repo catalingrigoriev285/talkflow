@@ -185,6 +185,45 @@ service cloud.firestore {
       }
     }
 
+    // Activity feed: what the people I chat with see of me. Automatic events (a new profile
+    // photo, a status, a story) run out; posts stay until their owner deletes them.
+    match /feed/{uid} {
+      match /items/{itemId} {
+        function validFeedItem(d) {
+          let type = d.get('type', '');
+          let text = d.get('text', '');
+          return d.keys().hasOnly(['type', 'text', 'emoji', 'until', 'bg', 'mediaId', 'width',
+                                   'height', 'createdAt', 'expiresAt'])
+            && text is string && text.size() <= 700
+            && d.get('emoji', '') is string && d.get('emoji', '').size() <= 16
+            && d.get('until', request.time) is timestamp
+            && d.createdAt == request.time
+            && ((type == 'post' && !('expiresAt' in d)
+                  && (('mediaId' in d && d.mediaId is string) || text.size() > 0))
+                || (type in ['photo', 'status', 'story'] && !('mediaId' in d)
+                  && d.expiresAt is timestamp && d.expiresAt > request.time
+                  && d.expiresAt <= request.time + duration.value(8, 'd')));
+        }
+        allow read: if canSeeStories(uid);
+        allow create: if signedIn() && request.auth.uid == uid && validFeedItem(request.resource.data);
+        // The photo and status events are one document each, overwritten by the next one.
+        allow update: if signedIn() && request.auth.uid == uid && itemId in ['photo', 'status']
+          && validFeedItem(request.resource.data);
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      // The photo of a post: one document, kept small because posts are never removed for me.
+      match /media/{mediaId} {
+        allow read: if canSeeStories(uid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.senderId == uid
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 300000;
+        allow delete: if signedIn() && request.auth.uid == uid;
+        allow update: if false;
+      }
+    }
+
     match /chats/{chatId} {
       // Reading a single chat (even one not created yet) only needs membership by id;
       // listing chats requires the query to filter on members.
@@ -196,7 +235,8 @@ service cloud.firestore {
         && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1];
       // Members may change previews, counters, names, typing, typingText (the live typing
       // preview), delivered, clearedAt, streak, the ring marker of a call in progress (call)
-      // the latest reaction (reaction) and until when each of them has a story (stories).
+      // the latest reaction (reaction), until when each of them has a story (stories) and
+      // the markers of their activity feed (feed, feedRev).
       allow update: if isChatMember(chatId)
         && request.resource.data.members == resource.data.members;
       allow delete: if false;

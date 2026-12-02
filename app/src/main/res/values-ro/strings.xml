@@ -530,4 +530,25 @@
     <string name="gift_ring">Inel</string>
     <string name="gift_crown">Coroană</string>
     <string name="gift_diamond">Diamant</string>
+
+    <!-- Activity feed -->
+    <string name="nav_feed">Activitate</string>
+    <string name="feed_empty">Nimic aici încă. Când persoanele cu care vorbești postează ceva sau își actualizează profilul, apare aici.</string>
+    <string name="feed_you">Tu</string>
+    <string name="feed_event_photo">și-a actualizat fotografia de profil</string>
+    <string name="feed_event_photo_mine">ți-ai actualizat fotografia de profil</string>
+    <string name="feed_event_status">a setat un status</string>
+    <string name="feed_event_story">a adăugat o poveste</string>
+    <string name="feed_view_story">Vezi povestea</string>
+    <string name="feed_new_post">Postare nouă</string>
+    <string name="feed_post_hint">Ce mai e nou?</string>
+    <string name="feed_post">Publică</string>
+    <string name="feed_posted">Publicat</string>
+    <string name="feed_delete_post">Ștergi această postare?</string>
+    <string name="feed_delete_event">Elimini asta din activitatea ta?</string>
+    <string name="feed_load_failed">Activitatea nu a putut fi actualizată. Verifică conexiunea.</string>
+    <string name="feed_menu_new">Deschide meniul, activitate nouă</string>
+    <string name="privacy_section_activity">Activitate</string>
+    <string name="privacy_share_activity">Distribuie activitatea mea</string>
+    <string name="privacy_share_activity_hint">Persoanele cu care vorbești văd când îți schimbi fotografia de profil, îți setezi un status sau adaugi o poveste. Postările pe care le publici tu sunt distribuite mereu. Dezactivarea elimină și ce a fost distribuit până acum.</string>
 </resources>

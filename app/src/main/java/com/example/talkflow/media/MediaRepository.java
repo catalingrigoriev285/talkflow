@@ -105,8 +105,13 @@ public final class MediaRepository {
 
     /** Downscales to 1280px, applies the EXIF rotation and re-encodes as JPEG under the size limit. */
     public static Image compressImage(Context context, Uri uri) throws IOException {
-        Bitmap bitmap = decodeOriented(context, uri, IMAGE_MAX_SIDE);
-        byte[] bytes = encodeJpeg(bitmap, MAX_BYTES);
+        return compressImage(context, uri, IMAGE_MAX_SIDE, MAX_BYTES);
+    }
+
+    /** The same with other limits (feed posts are kept smaller). */
+    public static Image compressImage(Context context, Uri uri, int maxSide, int maxBytes) throws IOException {
+        Bitmap bitmap = decodeOriented(context, uri, maxSide);
+        byte[] bytes = encodeJpeg(bitmap, maxBytes);
         Image image = new Image(bytes, bitmap.getWidth(), bitmap.getHeight());
         bitmap.recycle();
         return image;

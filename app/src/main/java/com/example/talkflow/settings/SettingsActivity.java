@@ -252,12 +252,12 @@ public class SettingsActivity extends BaseActivity {
                     } else {
                         until = null;
                     }
-                    Status.save(user.getUid(), new Status(emoji[0], text, until == null ? null : until.getTime()))
+                    Status.save(this, user.getUid(), new Status(emoji[0], text, until == null ? null : until.getTime()))
                             .addOnFailureListener(this::showError);
                 });
         if (status != null) {
             dialog.setNeutralButton(R.string.status_clear, (d, which) ->
-                    Status.save(user.getUid(), null).addOnFailureListener(this::showError));
+                    Status.save(this, user.getUid(), null).addOnFailureListener(this::showError));
         }
         dialog.show();
     }

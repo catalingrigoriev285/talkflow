@@ -532,7 +532,7 @@ public class StoryViewerActivity extends BaseActivity {
                 .setMessage(R.string.story_delete_confirm)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.action_delete, (dialog, which) -> {
-                    Stories.delete(owner, story);
+                    Stories.delete(getApplicationContext(), owner, story);
                     items.remove(story);
                     if (items.isEmpty()) {
                         finish();

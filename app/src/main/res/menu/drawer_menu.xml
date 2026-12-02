@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:android="http://schemas.android.com/apk/res/android">
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <group android:id="@+id/group_main">
         <item
             android:id="@+id/nav_contacts"
@@ -13,6 +14,12 @@
             android:id="@+id/nav_nearby"
             android:icon="@drawable/ic_nearby"
             android:title="@string/nav_nearby" />
+        <!-- The action view is a dot, shown while there is activity I haven't looked at. -->
+        <item
+            android:id="@+id/nav_feed"
+            android:icon="@drawable/ic_feed"
+            android:title="@string/nav_feed"
+            app:actionLayout="@layout/view_nav_dot" />
         <item
             android:id="@+id/nav_saved"
             android:icon="@drawable/ic_bookmark"

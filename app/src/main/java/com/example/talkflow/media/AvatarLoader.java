@@ -13,11 +13,13 @@ import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.feed.Feed;
 
 import com.google.firebase.firestore.Blob;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -79,7 +81,8 @@ public final class AvatarLoader {
         if (known != null && known != v) invalidate(uid);
     }
 
-    static void invalidate(String uid) {
+    /** Forgets the photo kept for this session, so the next bind asks the server again. */
+    public static void invalidate(String uid) {
         FRESH.remove(uid);
         MEMORY.remove(uid);
     }
@@ -168,10 +171,11 @@ public final class AvatarLoader {
         avatar.put("updatedAt", FieldValue.serverTimestamp());
         Map<String, Object> profile = new HashMap<>();
         profile.put("photoVersion", FieldValue.increment(1));
-        db.batch()
+        WriteBatch batch = db.batch()
                 .set(db.collection(AVATARS).document(uid), avatar)
-                .set(db.collection(BaseActivity.USERS).document(uid), profile, SetOptions.merge())
-                .commit()
+                .set(db.collection(BaseActivity.USERS).document(uid), profile, SetOptions.merge());
+        Feed.addPhotoEvent(context, batch, uid);
+        batch.commit()
                 .addOnSuccessListener(v -> onSuccess.run())
                 .addOnFailureListener(onFailure::onResult);
         // Show it right away on this device.
@@ -185,10 +189,12 @@ public final class AvatarLoader {
         FirebaseFirestore db = FirebaseFirestore.getInstance();
         Map<String, Object> profile = new HashMap<>();
         profile.put("photoVersion", FieldValue.increment(1));
-        db.batch()
+        WriteBatch batch = db.batch()
                 .delete(db.collection(AVATARS).document(uid))
-                .set(db.collection(BaseActivity.USERS).document(uid), profile, SetOptions.merge())
-                .commit();
+                .set(db.collection(BaseActivity.USERS).document(uid), profile, SetOptions.merge());
+        boolean hadEvent = Feed.removeEvent(context, batch, uid, Feed.PHOTO);
+        batch.commit();
+        if (hadEvent) Feed.touch(uid);
         //noinspection ResultOfMethodCallIgnored
         cacheFile(context, uid).delete();
         MEMORY.remove(uid);

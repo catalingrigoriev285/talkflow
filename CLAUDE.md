@@ -49,6 +49,8 @@ Classes are grouped into packages by feature. A member used from another package
 | `call` | `CallActivity`, `CallsActivity`, `CallManager`, `CallSession`, `CallService`, `CallSignaling`, `FirestoreSignaling`, `CallActionReceiver` |
 | `gifts` | `GiftCatalog`, `Gifts`, `GiftSheet`, `GiftEffects`, `GiftsActivity` |
 | `nearby` | `NearbyActivity`, `NearbyLink`, `NearbySignaling`, `RadarView`, `ShakeDetector` |
+| `stories` | `Stories`, `StoryViewerActivity`, `StoryComposeActivity` |
+| `feed` | `Feed`, `FeedActivity` |
 | `notifications` | `MessageNotifier`, `MessageCheckWorker`, `MessageSyncService`, `TalkflowMessagingService`, `BootReceiver` |
 | `profile` | `Profiles`, `Status`, `Presence`, `Phones`, `PhoneInput`, `ContactsActivity`, `ContactInfoActivity` |
 | `settings` | `SettingsActivity`, the notification / privacy / chat / data settings screens, `StorageUsageActivity`, `StorageCache`, `StorageBarView` |
@@ -57,7 +59,7 @@ Resources are not grouped: everything stays in the single `app/src/main/res` (pe
 
 - `BaseActivity` is the shared base for all screens except the splash `MainActivity`. It holds collection-name constants, the Firestore schema (documented in its class Javadoc), `requireUser()` (redirects to login if signed out), `ensureProfile()` (repairs/creates `users/{uid}`), edge-to-edge inset handling (`setupEdgeToEdge`), error-message mapping (`authErrorMessage`), and initials-avatar helpers reused by notifications.
 - `BaseActivity` also holds the shared new-chat-by-email dialog (`showNewChatDialog`), `openChat`, `inviteFriends`, `otherMember`, and an `onKeyboardInsets` hook (used for the emoji panel height).
-- Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity` → `ContactInfoActivity`; `ChatListActivity` → `StoryViewerActivity` / `StoryComposeActivity` (see "Stories"); `ChatActivity`/`ContactInfoActivity` → `CallActivity` (voice/video calls, see "Calls"); `ChatListActivity` → `ContactsActivity` (FAB and drawer), `CallsActivity` (drawer → Calls) and `NearbyActivity` (drawer → Nearby, see "Nearby"); `SettingsActivity` (profile editing) → `NotificationSettingsActivity`, `DataStorageActivity` → `StorageUsageActivity`; `ImageViewerActivity` for full-screen photos. Post-auth transitions use `openClearingTask()` to reset the back stack.
+- Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity` → `ContactInfoActivity`; `ChatListActivity` → `StoryViewerActivity` / `StoryComposeActivity` (see "Stories"); `ChatActivity`/`ContactInfoActivity` → `CallActivity` (voice/video calls, see "Calls"); `ChatListActivity` → `ContactsActivity` (FAB and drawer), `CallsActivity` (drawer → Calls), `NearbyActivity` (drawer → Nearby, see "Nearby") and `FeedActivity` (drawer → Activity, see "Activity feed"); `SettingsActivity` (profile editing) → `NotificationSettingsActivity`, `DataStorageActivity` → `StorageUsageActivity`; `ImageViewerActivity` for full-screen photos. Post-auth transitions use `openClearingTask()` to reset the back stack.
 - `TalkflowApp` (Application) applies night mode and starts `Presence`, `MessageNotifier`'s watcher, `MessageCheckWorker` and (if enabled) `MessageSyncService`.
 - `ChatActivity` renders through `MessageAdapter` (view types DATE/IN/OUT; one bubble layout with optional reply quote, image, voice, file, call-entry and text parts from `message_content.xml`). Long-press menu: reply/edit/forward/copy/save/delete; swipe right to reply.
 - Sign-in is email/password or Google: `GoogleSignIn` (Credential Manager `GetSignInWithGoogleOption` → ID token → `signInWithCredential`), on `LoginActivity` only (a first Google sign-in also creates the account). A first Google sign-in has no profile yet; `ensureProfile` in `ChatListActivity` creates it from the Google display name. Logout clears the credential state (`GoogleSignIn.clearState`). R8 keep rule for `androidx.credentials.playservices` is in `keepRules/`.
@@ -73,7 +75,8 @@ Resources are not grouped: everything stays in the single `app/src/main/res` (pe
 
 ```
 users/{uid}                    name, username, bio, status {emoji, text, until}, photoVersion, online, lastSeen, createdAt,
-                               privacy {email, phone: everybody|nobody, findByEmail, findByPhone, shareTyping},
+                               privacy {email, phone: everybody|nobody, findByEmail, findByPhone, shareTyping,
+                                        shareActivity (absent = true)},
                                email (lowercase) / phone — only while the owner shows them
 users/{uid}/gifts/{messageId}  gift (catalog id), fromId, fromName, note (≤ 200), createdAt, hidden
                                (received gifts; the id is the gift message's id, see "Gifts and stickers")
@@ -89,7 +92,8 @@ chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessag
                                streak {count, day (yyyyMMdd), by {uid: day}},
                                call {id, callerId, video, startedAt}   (ring marker, only while a call is on),
                                reaction {by, emoji, messageId, text, at}   (latest reaction, for notifications),
-                               stories {uid: Timestamp}   (until when that member has a story, see "Stories")
+                               stories {uid: Timestamp}   (until when that member has a story, see "Stories"),
+                               feed {uid: Timestamp}, feedRev {uid: Timestamp}   (activity feed markers, see "Activity feed")
 chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note|gift|sticker), text,
                                gift (catalog id), mediaId, mediaParts, width, height, durationMs, fileName, fileSize, mimeType,
                                replyTo {id, senderId, text}, deleted, deletedFor [uid],
@@ -105,6 +109,10 @@ stories/{uid}/items/{id}       type (image|video|text), text (≤ 700), bg (pale
                                width, height, durationMs, createdAt, expiresAt (client: now + 24 h)
 stories/{uid}/media/{id}       same shape as a chat's media
 stories/{uid}/views/{id}       {viewerUid: Timestamp}   (one doc per story item)
+feed/{uid}/items/{id}          type (photo|status|story|post), createdAt, text (≤ 700), emoji, until (status),
+                               bg (text post), mediaId, width, height (photo post), expiresAt (events only);
+                               ids: "photo", "status", {storyId} for events, auto id for posts
+feed/{uid}/media/{id}          senderId, data (bytes ≤ 300 000), createdAt   (a post's photo, one doc)
 fcmTokens/{uid}                tokens [fcm token, ...]   (only used with the Cloud Function)
 ```
 
@@ -185,6 +193,18 @@ Telegram-style gifts (`gifts/` package), paid with free coins because Spark has 
 - In the chat a gift is a bubble-less gradient card and a sticker a 72sp emoji; both use the video circle's path in `MessageAdapter` (`bare`: no bubble, time in the dark pill). Tapping a gift plays the effect; one that arrives while the chat is open plays by itself (`ChatActivity.announceGifts`, only after the first server snapshot). A gift can't be forwarded, saved or deleted for everyone.
 - **Collection**: `GiftsActivity` (Settings → My gifts, or the Gifts card on contact info) lists `users/{uid}/gifts` with one `get()` per visit (a read per gift), sorted on the client. Others may only query `hidden == false` (the rules refuse anything else); the owner can hide, show or remove each gift. A visible gift shows the sender's name and note to any signed-in user who knows the uid.
 - **Stickers** (`StickerPanel`): the composer's emoji panel (`emoji_container`) has Emoji / Stickers tabs; a tap on a sticker sends `{type: "sticker", text: emoji}` through `ChatActivity.commit`, so replies, unread and the streak work as for text. Old app versions show a sticker as plain text and a gift as its note.
+
+### Activity feed
+
+`FeedActivity` (drawer → Activity) shows what **everyone I have a chat document with** did lately, the same audience and rule as stories (`canSeeStories`). `Feed` (static, `feed` package) is the data layer; all items live in `feed/{uid}/items`.
+
+- **Automatic events** are written in the batch of the change they tell about: `AvatarLoader.upload` (`photo`), `Status.save` (`status`), `Stories.post` (`story`, under the story's id). There is one document per kind, so a newer one replaces the older, and each has an `expiresAt` (7 days; a story event ends with its story). Removing the photo, clearing the status or deleting the story deletes the event (`Feed.removeEvent`). A new event write is rejected by old rules, and then the whole batch fails: deploy the rules before the client.
+- **Posts** (`type: post`, made from the feed's FAB) are permanent: a photo with a caption or a text on a `Stories.PALETTE` colour. They reuse `StoryComposeActivity` in post mode (`showNewSheet(activity, true, …)`: no video, photos re-encoded to 1080 px / 200 KB, `Feed.post`). Nothing caps how many a person makes; about 5 000 photos fill the 1 GiB Spark quota.
+- **"Share my activity"** (`privacy.shareActivity`, Privacy settings, on by default, cached like `shareTyping` in `talkflow_privacy`) gates only the automatic events: `Feed.add*Event` / `removeEvent` check `PrivacySettingsActivity.shareActivity(context)`. Switching it off also deletes the events already shared (`Feed.deleteEvents`). Posts are always shared.
+- **Markers, as for stories**: each chat carries `feed.{uid}` = `createdAt` of that member's newest item and `feedRev.{uid}` = when they last deleted one (`Feed.touch`, because deleting an older item doesn't move the first). `ChatListActivity.listenToMyFeed` (newest item, `limit 1`) + `syncFeedMarkers` keep `feed.{me}` in step; they wait for server data on both sides **and** for no pending writes, since `createdAt` is a server timestamp. The same listener runs `Feed.deleteExpired` (twice a day at most; it skips my newest item so an expiry doesn't move every marker).
+- **Reading costs reads only when something changed**: `Feed.fetch` stores `marker:rev:count` per friend in SharedPreferences `talkflow_feed` and asks the server (`orderBy createdAt desc limit 20`) only when the pair differs or the cache holds fewer documents than were fetched (cleared local database → `Feed.clearFetched`); otherwise `Source.CACHE`. `FeedActivity` asks again only when a friend's pair changes, not on every chat snapshot. Readers hide events past `expiresAt` and statuses past `until`.
+- The "new activity" dot (drawer item's action view and `ic_menu_dot` on the toolbar) is on while a non-archived chat's `feed.{other}` is later than `Feed.seenAt`; opening the feed sets it. Archived chats are left out of the feed. The prefs are cleared on sign-out.
+- A profile photo event shows the current avatar (old photos aren't kept); `Feed.notePhoto` + `AvatarLoader.invalidate` make it load again. There are no notifications for activity and no paging (20 newest items per person).
 
 ### Video circles
 

@@ -529,4 +529,26 @@
     <string name="gift_ring">Ring</string>
     <string name="gift_crown">Crown</string>
     <string name="gift_diamond">Diamond</string>
+
+    <!-- Activity feed -->
+    <string name="nav_feed">Activity</string>
+    <string name="feed_empty">Nothing here yet. When the people you chat with post something or update their profile, it shows up here.</string>
+    <string name="feed_you">You</string>
+    <string name="feed_event_photo">updated their profile photo</string>
+    <string name="feed_event_photo_mine">updated your profile photo</string>
+    <string name="feed_event_status">set a status</string>
+    <string name="feed_event_story">added a story</string>
+    <string name="feed_view_story">View story</string>
+    <string name="feed_new_post">New post</string>
+    <string name="feed_post_hint">What\'s new?</string>
+    <string name="feed_post">Post</string>
+    <string name="feed_posted">Posted</string>
+    <string name="feed_delete_post">Delete this post?</string>
+    <string name="feed_delete_event">Remove this from your activity?</string>
+    <string name="feed_load_failed">Couldn\'t refresh the activity. Check your connection.</string>
+    <string name="feed_menu_new">Open menu, new activity</string>
+    <string name="feed_action_time" translatable="false">%1$s · %2$s</string>
+    <string name="privacy_section_activity">Activity</string>
+    <string name="privacy_share_activity">Share my activity</string>
+    <string name="privacy_share_activity_hint">The people you chat with see when you change your profile photo, set a status or add a story. Posts you publish yourself are always shared. Turning this off also removes what was shared so far.</string>
 </resources>

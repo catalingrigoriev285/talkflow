@@ -36,10 +36,12 @@ import com.example.talkflow.call.CallService;
 import com.example.talkflow.chat.ChatActivity;
 import com.example.talkflow.chat.ChatFlags;
 import com.example.talkflow.chat.Drafts;
+import com.example.talkflow.feed.Feed;
 import com.example.talkflow.stories.Stories;
 import com.example.talkflow.nearby.NearbyLink;
 import com.example.talkflow.profile.Presence;
 import com.example.talkflow.settings.NotificationSettingsActivity;
+import com.example.talkflow.settings.PrivacySettingsActivity;
 import com.example.talkflow.settings.SettingsActivity;
 
 import com.google.firebase.auth.FirebaseAuth;
@@ -122,6 +124,8 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
             GoogleSignIn.clearState(context);
             Drafts.clearAll(context);
             Stories.clear(context);
+            Feed.clear(context);
+            PrivacySettingsActivity.clearCache(context);
             onSignedOut.run();
         };
         if (user == null) {
