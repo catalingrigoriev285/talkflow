@@ -193,6 +193,12 @@ public abstract class BaseActivity extends AppCompatActivity {
         if (e instanceof FirebaseNetworkException) {
             return context.getString(R.string.error_network);
         } else if (e instanceof FirebaseAuthUserCollisionException) {
+            // Google sign-in for an email that already has a password account (non-Gmail
+            // addresses; for Gmail, Firebase signs in to the existing account instead).
+            if ("ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL".equals(
+                    ((FirebaseAuthUserCollisionException) e).getErrorCode())) {
+                return context.getString(R.string.error_use_password_sign_in);
+            }
             return context.getString(R.string.error_email_in_use);
         } else if (e instanceof FirebaseAuthWeakPasswordException) {
             return context.getString(R.string.error_weak_password);

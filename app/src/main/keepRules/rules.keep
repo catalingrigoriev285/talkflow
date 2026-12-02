@@ -13,3 +13,9 @@
 
 # WebRTC (calls): classes and callbacks are reached from native code through JNI.
 -keep class org.webrtc.** { *; }
+
+# Credential Manager (Google sign-in): the Play Services provider is loaded by reflection.
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+  *;
+}

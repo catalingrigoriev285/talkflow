@@ -30,7 +30,7 @@ cd functions && npm run logs            # function logs
 
 Tests are only the generated examples; there is no real test suite and no JS linter configured for `functions/`.
 
-Build setup: AGP 9.x with version catalog (`gradle/libs.versions.toml`), `compileSdk`/`targetSdk` 37, `minSdk` 24, Java 11. Release builds use AGP's `optimization {}` block; R8 keep rules live in `app/src/main/keepRules/`, not `proguard-rules.pro`. `app/google-services.json` is gitignored; download it from the Firebase console (project `talkflow-158c6`) into `app/` before building.
+Build setup: AGP 9.x with version catalog (`gradle/libs.versions.toml`), `compileSdk`/`targetSdk` 37, `minSdk` 24, Java 11. Release builds use AGP's `optimization {}` block; R8 keep rules live in `app/src/main/keepRules/`, not `proguard-rules.pro`. `app/google-services.json` is gitignored; download it from the Firebase console (project `talkflow-158c6`) into `app/` before building. For Google sign-in it must include the web OAuth client (Google enabled in Firebase Auth, app SHA-1 added): `app/build.gradle.kts` reads it into `BuildConfig.GOOGLE_WEB_CLIENT_ID`; without it the build still works and the Google buttons are hidden.
 
 ## Architecture
 
@@ -43,6 +43,7 @@ Plain Activities, no ViewModel/DI/Fragments. Each screen talks to Firebase direc
 - Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity` → `ContactInfoActivity`; `ChatActivity`/`ContactInfoActivity` → `CallActivity` (voice/video calls, see "Calls"); `ChatListActivity` → `ContactsActivity` (FAB and drawer); `SettingsActivity` (profile editing) → `NotificationSettingsActivity`; `ImageViewerActivity` for full-screen photos. Post-auth transitions use `openClearingTask()` to reset the back stack.
 - `TalkflowApp` (Application) applies night mode and starts `Presence`, `MessageNotifier`'s watcher, `MessageCheckWorker` and (if enabled) `MessageSyncService`.
 - `ChatActivity` renders through `MessageAdapter` (view types DATE/IN/OUT; one bubble layout with optional reply quote, image, voice, file, call-entry and text parts from `message_content.xml`). Long-press menu: reply/copy/delete; swipe right to reply.
+- Sign-in is email/password or Google: `GoogleSignIn` (Credential Manager `GetSignInWithGoogleOption` → ID token → `signInWithCredential`), on `LoginActivity` only (a first Google sign-in also creates the account). A first Google sign-in has no profile yet; `ensureProfile` in `ChatListActivity` creates it from the Google display name. Logout clears the credential state (`GoogleSignIn.clearState`). R8 keep rule for `androidx.credentials.playservices` is in `keepRules/`.
 - Helpers: `Presence` (online/last seen heartbeat), `AvatarLoader` (profile photos, memory + disk cache), `MediaRepository` (compress, cache, load media bytes), `VoiceRecorder`/`VoicePlayer`.
 - **Saved Messages** is a chat with yourself: chat id `uid_uid`, members `[uid, uid]` (`BaseActivity.isSavedChat`, `openSavedMessages`). It needs no special rules; `MessageSender` skips the unread counter and typing for it, and the UI shows a bookmark avatar (`AvatarLoader.bindSaved`) with no ticks. Any message can be copied there with long-press → "Save to Saved Messages".
 - `MessageSender.send` is the single write path for new messages (message + optional media doc + chat preview in one batch).

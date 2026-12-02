@@ -17,6 +17,21 @@ val localProperties = Properties().apply {
 fun quoted(key: String): String =
     "\"" + localProperties.getProperty(key, "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+// Google sign-in needs the web OAuth client (client_type 3) from google-services.json. It is only
+// there once Google sign-in is enabled in the Firebase console and the file is downloaded again;
+// until then this is empty and the app hides its Google buttons instead of failing to build.
+val googleWebClientId: String = run {
+    // Read through providers so the configuration cache notices when the file changes.
+    val text = providers.fileContents(layout.projectDirectory.file("google-services.json"))
+        .asText.orNull ?: return@run ""
+    val json = groovy.json.JsonSlurper().parseText(text) as Map<*, *>
+    (json["client"] as? List<*>).orEmpty()
+        .flatMap { ((it as Map<*, *>)["oauth_client"] as? List<*>).orEmpty() }
+        .map { it as Map<*, *> }
+        .firstOrNull { it["client_type"].toString() == "3" }
+        ?.get("client_id")?.toString() ?: ""
+}
+
 android {
     namespace = "com.example.talkflow"
     compileSdk {
@@ -35,6 +50,7 @@ android {
         buildConfigField("String", "TURN_URLS", quoted("turn.urls"))
         buildConfigField("String", "TURN_USERNAME", quoted("turn.username"))
         buildConfigField("String", "TURN_PASSWORD", quoted("turn.password"))
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     buildFeatures {
@@ -73,6 +89,9 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.video)
     implementation(libs.camera.view)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play.services.auth)
+    implementation(libs.googleid)
     implementation(libs.libphonenumber)
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)

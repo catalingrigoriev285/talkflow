@@ -43,6 +43,7 @@ public class LoginActivity extends BaseActivity {
         findViewById(R.id.sign_up_link).setOnClickListener(v ->
                 startActivity(new Intent(this, RegisterActivity.class)));
         findViewById(R.id.forgot_password).setOnClickListener(v -> sendPasswordReset());
+        GoogleSignIn.bind(this, findViewById(R.id.google_button), findViewById(R.id.or_divider));
     }
 
     private void attemptLogin() {

@@ -102,6 +102,29 @@
                 android:textColor="@color/tf_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
+
+            <include
+                android:id="@+id/or_divider"
+                layout="@layout/view_or_divider"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/google_button"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="16dp"
+                android:text="@string/continue_with_google"
+                android:textColor="@color/tf_text_primary"
+                android:textSize="15sp"
+                app:icon="@drawable/ic_google"
+                app:iconGravity="textStart"
+                app:iconPadding="12dp"
+                app:iconSize="20dp"
+                app:iconTint="@null"
+                app:strokeColor="@color/tf_divider" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

@@ -102,6 +102,7 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
             done[0] = true;
             FirebaseMessaging.getInstance().deleteToken(); // the next sign-in gets a fresh token
             FirebaseAuth.getInstance().signOut();
+            GoogleSignIn.clearState(context);
             onSignedOut.run();
         };
         if (user == null) {

@@ -4,10 +4,14 @@
     <string name="coming_soon">Coming soon</string>
 
     <!-- Login -->
-    <string name="login_subtitle">Welcome back! Sign in with your email to continue.</string>
+    <string name="login_subtitle">Welcome back! Sign in to continue.</string>
     <string name="hint_email">Email</string>
     <string name="hint_password">Password</string>
     <string name="forgot_password">Forgot password?</string>
+    <string name="continue_with_google">Continue with Google</string>
+    <string name="or_divider">or</string>
+    <string name="error_no_google_account">No Google account on this device. Add one in the phone\'s settings and try again.</string>
+    <string name="error_use_password_sign_in">This email already has a Talkflow password. Sign in with it instead.</string>
     <string name="no_account">Don\'t have an account?</string>
     <string name="sign_up">Sign up</string>
     <string name="action_log_in">Log in</string>
@@ -19,12 +23,10 @@
     <string name="hint_first_name">First name</string>
     <string name="hint_last_name">Last name (optional)</string>
     <string name="hint_phone">Phone number</string>
-    <string name="hint_country">Country</string>
     <string name="hint_country_code">Code</string>
     <string name="country_code_format" translatable="false">+%1$s</string>
     <string name="choose_country">Choose a country</string>
     <string name="search_country">Search country or code</string>
-    <string name="error_country_code">Invalid country code</string>
     <string name="error_invalid_phone">Not a valid number for this country</string>
     <string name="hint_confirm_password">Confirm password</string>
     <string name="have_account">Already have an account?</string>
