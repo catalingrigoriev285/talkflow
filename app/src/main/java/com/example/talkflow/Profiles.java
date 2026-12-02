@@ -17,8 +17,10 @@ import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.WriteBatch;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -123,10 +125,33 @@ final class Profiles {
         return "e:" + email.toLowerCase(Locale.ROOT);
     }
 
-    /** "p:37360123456" for anything that looks like a phone number, else null. */
+    /**
+     * "p:37360123456" (the international number's digits) for anything that looks like a phone
+     * number, also local ones like "060123456" in the phone's country; else null.
+     */
     @Nullable
     static String phoneKey(@Nullable String phone) {
         if (TextUtils.isEmpty(phone) || !PHONE_INPUT.matcher(phone).matches()) return null;
+        String e164 = Phones.toE164(phone);
+        return e164 != null ? digitsKey(e164) : digitsKey(phone);
+    }
+
+    /**
+     * The lookup keys a number may be stored under: {@link #phoneKey} and, for accounts that
+     * saved a number before it was validated, its raw digits.
+     */
+    static List<String> phoneKeys(@Nullable String phone) {
+        List<String> keys = new ArrayList<>();
+        String key = phoneKey(phone);
+        if (key == null) return keys;
+        keys.add(key);
+        String raw = digitsKey(phone);
+        if (raw != null && !raw.equals(key)) keys.add(raw);
+        return keys;
+    }
+
+    @Nullable
+    private static String digitsKey(String phone) {
         String digits = phone.replaceAll("[^0-9]", "");
         return digits.length() >= 6 && digits.length() <= 15 ? "p:" + digits : null;
     }
@@ -171,8 +196,9 @@ final class Profiles {
 
         // The phone lookup is written on its own: if someone else owns the number, only it fails.
         String newKey = phoneKey(phone);
-        String oldKey = phoneKey(oldPhone);
-        if (oldKey != null && !oldKey.equals(newKey)) deleteOwnLookup(oldKey, uid);
+        for (String oldKey : phoneKeys(oldPhone)) {
+            if (!oldKey.equals(newKey)) deleteOwnLookup(oldKey, uid);
+        }
         if (newKey != null) {
             DocumentReference ref = db().collection(LOOKUPS).document(newKey);
             if (privacy.findByPhone) {
@@ -279,28 +305,37 @@ final class Profiles {
     /** Finds an account by username ("@name" or "name"), email or phone number. */
     static void find(String rawQuery, FindCallback callback) {
         String query = rawQuery.trim();
-        String path;
+        List<String> paths = new ArrayList<>();
         if (query.indexOf('@') > 0 && query.indexOf('.', query.indexOf('@')) > 0) {
             String key = emailKey(query);
             if (key == null) {
                 callback.onResult(null, R.string.error_invalid_email, null);
                 return;
             }
-            path = LOOKUPS + "/" + key;
+            paths.add(LOOKUPS + "/" + key);
         } else if (phoneKey(query) != null) {
-            path = LOOKUPS + "/" + phoneKey(query);
+            for (String key : phoneKeys(query)) paths.add(LOOKUPS + "/" + key);
         } else {
             String name = query.startsWith("@") ? query.substring(1) : query;
             if (!isValidUsername(name)) {
                 callback.onResult(null, R.string.error_search_query, null);
                 return;
             }
-            path = USERNAMES + "/" + name.toLowerCase(Locale.ROOT);
+            paths.add(USERNAMES + "/" + name.toLowerCase(Locale.ROOT));
         }
-        db().document(path).get().addOnSuccessListener(index -> {
-            String uid = index.getString("uid");
+        findAt(paths, 0, query, callback);
+    }
+
+    /** Tries the index entries in order and opens the first that names someone. */
+    private static void findAt(List<String> paths, int index, String query, FindCallback callback) {
+        db().document(paths.get(index)).get().addOnSuccessListener(entry -> {
+            String uid = entry.getString("uid");
             if (uid == null) {
-                callback.onResult(null, 0, null);
+                if (index + 1 < paths.size()) {
+                    findAt(paths, index + 1, query, callback);
+                } else {
+                    callback.onResult(null, 0, null);
+                }
                 return;
             }
             userRef(uid).get().addOnSuccessListener(user -> {

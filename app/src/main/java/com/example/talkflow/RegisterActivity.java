@@ -34,6 +34,7 @@ public class RegisterActivity extends BaseActivity {
     private static final int MIN_PASSWORD_LENGTH = 6;
 
     private View registerButton;
+    private PhoneInput phoneInput;
     @Nullable
     private Uri photoUri;
 
@@ -59,6 +60,7 @@ public class RegisterActivity extends BaseActivity {
                 new PickVisualMediaRequest.Builder()
                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
                         .build()));
+        phoneInput = new PhoneInput(findViewById(R.id.phone_input_view));
         registerButton = findViewById(R.id.register_button);
         registerButton.setOnClickListener(v -> attemptRegister());
     }
@@ -97,8 +99,11 @@ public class RegisterActivity extends BaseActivity {
         usernameLayout.setError(usernameOk ? null : getString(R.string.error_username_format));
         if (!usernameOk) return;
 
+        // Optional, but if given it must be a valid number ("" when left empty).
+        String phone = phoneInput.result();
+        if (phone == null) return;
+
         String name = (text(R.id.first_name_input) + " " + text(R.id.last_name_input)).trim();
-        String phone = text(R.id.phone_input);
         String chosenUsername = username;
 
         registerButton.setEnabled(false);

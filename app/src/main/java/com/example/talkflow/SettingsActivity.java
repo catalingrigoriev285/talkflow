@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -87,8 +88,7 @@ public class SettingsActivity extends BaseActivity {
         findViewById(R.id.profile_header).setOnClickListener(v -> editField(R.string.edit_name, name,
                 MAX_NAME, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS
                         | InputType.TYPE_TEXT_VARIATION_PERSON_NAME, false, this::saveName));
-        findViewById(R.id.row_phone).setOnClickListener(v -> editField(R.string.edit_phone, phone,
-                32, InputType.TYPE_CLASS_PHONE, true, this::savePhone));
+        findViewById(R.id.row_phone).setOnClickListener(v -> editPhone());
         findViewById(R.id.row_username).setOnClickListener(v -> editUsername());
         findViewById(R.id.row_privacy).setOnClickListener(v ->
                 startActivity(new Intent(this, PrivacySettingsActivity.class)));
@@ -122,7 +122,7 @@ public class SettingsActivity extends BaseActivity {
             String own = doc == null ? null : doc.getString("phone");
             if (!TextUtils.isEmpty(own)) {
                 phone = own;
-                ((TextView) findViewById(R.id.phone_value)).setText(phone);
+                ((TextView) findViewById(R.id.phone_value)).setText(Phones.display(phone));
             }
         });
     }
@@ -149,7 +149,7 @@ public class SettingsActivity extends BaseActivity {
         AvatarLoader.bind(findViewById(R.id.avatar), user.getUid(), displayName);
         ((TextView) findViewById(R.id.profile_name)).setText(displayName);
         ((TextView) findViewById(R.id.email_value)).setText(email);
-        ((TextView) findViewById(R.id.phone_value)).setText(TextUtils.isEmpty(phone) ? "—" : phone);
+        ((TextView) findViewById(R.id.phone_value)).setText(TextUtils.isEmpty(phone) ? "—" : Phones.display(phone));
         ((TextView) findViewById(R.id.username_value)).setText(TextUtils.isEmpty(username)
                 ? getString(R.string.username_none) : "@" + username);
         ((TextView) findViewById(R.id.bio_value)).setText(
@@ -198,11 +198,39 @@ public class SettingsActivity extends BaseActivity {
                 .addOnFailureListener(this::showError);
     }
 
+    /** Country, code and number (see {@link PhoneInput}); saved only when valid, empty removes it. */
+    private void editPhone() {
+        FrameLayout container = new FrameLayout(this);
+        int pad = dp(this, 24);
+        container.setPadding(pad, pad / 3, pad, 0);
+        View view = getLayoutInflater().inflate(R.layout.view_phone_input, container, false);
+        container.addView(view);
+        PhoneInput input = new PhoneInput(view);
+        input.setNumber(phone);
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.edit_phone)
+                .setView(container)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.save, null)
+                .create();
+        Runnable save = () -> {
+            String value = input.result();
+            if (value == null) return;
+            savePhone(value);
+            dialog.dismiss();
+        };
+        input.setOnDone(save);
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> save.run()));
+        dialog.show();
+    }
+
     /** The number is stored privately and shown or hidden per Privacy settings. */
     private void savePhone(String value) {
         String oldPhone = phone;
         phone = value;
-        ((TextView) findViewById(R.id.phone_value)).setText(TextUtils.isEmpty(value) ? "—" : value);
+        ((TextView) findViewById(R.id.phone_value)).setText(TextUtils.isEmpty(value) ? "—" : Phones.display(value));
         Profiles.update(user, (privacy, current) -> value.isEmpty() ? null : value,
                 () -> Toast.makeText(this, R.string.error_phone_taken, Toast.LENGTH_LONG).show(),
                 error -> {

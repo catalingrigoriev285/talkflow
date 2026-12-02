@@ -19,6 +19,12 @@
     <string name="hint_first_name">Prenume</string>
     <string name="hint_last_name">Nume (opțional)</string>
     <string name="hint_phone">Număr de telefon</string>
+    <string name="hint_country">Țara</string>
+    <string name="hint_country_code">Cod</string>
+    <string name="choose_country">Alege țara</string>
+    <string name="search_country">Caută țara sau codul</string>
+    <string name="error_country_code">Cod de țară invalid</string>
+    <string name="error_invalid_phone">Număr invalid pentru această țară</string>
     <string name="hint_confirm_password">Confirmă parola</string>
     <string name="have_account">Ai deja cont?</string>
     <string name="log_in">Conectează-te</string>

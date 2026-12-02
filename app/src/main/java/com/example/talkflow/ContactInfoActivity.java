@@ -97,7 +97,7 @@ public class ContactInfoActivity extends BaseActivity {
         setRow(R.id.username, Profiles.handle(doc));
         // Present only while the person shows them (Privacy settings).
         setRow(R.id.email, doc == null ? null : doc.getString("email"));
-        setRow(R.id.phone, doc == null ? null : doc.getString("phone"));
+        setRow(R.id.phone, doc == null ? null : Phones.display(doc.getString("phone")));
     }
 
     private void setRow(int id, String value) {

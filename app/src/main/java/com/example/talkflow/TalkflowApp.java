@@ -18,6 +18,7 @@ public class TalkflowApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Phones.init(this);
         SettingsActivity.applySavedNightMode(this);
         SettingsActivity.applySavedLanguage(this);
         Presence.start();
