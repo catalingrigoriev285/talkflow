@@ -7,6 +7,8 @@ import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.feed.Feed;
 import com.example.talkflow.media.MediaRepository;
 
@@ -173,6 +175,7 @@ public final class Stories {
         item.put("expiresAt", new Date(System.currentTimeMillis() + LIFETIME_MS));
         DocumentReference story = itemsRef(uid).document();
         batch.set(story, item);
+        Achievements.add(batch, uid, AchievementCatalog.STORIES);
         // The activity feed's "added a story", under the story's id.
         Object text = fields.get("text");
         Feed.addStoryEvent(context, batch, uid, story.getId(), LIFETIME_MS, text instanceof String ? (String) text : null);

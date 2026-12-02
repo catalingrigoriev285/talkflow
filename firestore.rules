@@ -28,14 +28,15 @@ service cloud.firestore {
 
     // Public profiles: readable one at a time by any signed-in user, never listed or queried
     // (so nobody can dump all accounts). People are found through usernames/ and lookups/.
-    // Fields: name, username, bio, status, photoVersion, online, lastSeen, createdAt, privacy, and
+    // Fields: name, username, bio, status, photoVersion, online, lastSeen, createdAt, privacy,
+    // achievements, and
     // email / phone only while the owner shows them (Privacy settings).
     match /users/{uid} {
       // Fields the app writes. Older profiles may still hold other fields, so on update only
       // the changed keys are checked.
       function profileKeys() {
         return ['name', 'username', 'bio', 'photoVersion', 'online', 'lastSeen', 'createdAt',
-                'privacy', 'email', 'phone', 'status'];
+                'privacy', 'email', 'phone', 'status', 'achievements'];
       }
       function validKeys() {
         return resource == null
@@ -52,6 +53,9 @@ service cloud.firestore {
               && d.status.keys().hasOnly(['emoji', 'text', 'until'])
               && d.status.get('emoji', '') is string && d.status.get('emoji', '').size() <= 16
               && d.status.get('text', '') is string && d.status.get('text', '').size() <= 60))
+          // Unlocked achievements, id to when (millis). The app decides what is unlocked; there
+          // is no server to check it, so this only bounds the size.
+          && (!('achievements' in d) || (d.achievements is map && d.achievements.size() <= 64))
           // The email, when shown, must be the account's own sign-in email.
           && (!('email' in d) || d.email == request.auth.token.email.lower())
           // A username must be one this account claimed in usernames/ (checked only when it changes).
@@ -92,7 +96,8 @@ service cloud.firestore {
     }
 
     // Owner-only data: the phone number while it is hidden, which chats the owner has
-    // pinned, muted or archived, and the coins for gifts (coins {balance, day}).
+    // pinned, muted or archived, the coins for gifts (coins {balance, day}) and the progress
+    // towards achievements (achievements {counts, unlocked}).
     match /private/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }

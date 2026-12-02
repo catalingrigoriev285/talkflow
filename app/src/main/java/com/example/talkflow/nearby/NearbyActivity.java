@@ -37,6 +37,8 @@ import androidx.core.location.LocationManagerCompat;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.call.CallActivity;
 import com.example.talkflow.call.CallManager;
 import com.example.talkflow.media.AvatarLoader;
@@ -477,6 +479,7 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener,
         radar.burst();
         radar.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         Toast.makeText(this, getString(R.string.nearby_shake_matched, name), Toast.LENGTH_SHORT).show();
+        Achievements.note(AchievementCatalog.SHAKE);
         // Leaving this screen closes the links, so give the answer a moment to go out first.
         shakeHandler.postDelayed(() -> openChatWith(user, peer.uid, name), tellThem ? 900 : 300);
     }

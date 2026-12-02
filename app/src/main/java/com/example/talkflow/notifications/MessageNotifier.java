@@ -7,8 +7,11 @@ import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.TalkflowApp;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.call.CallManager;
 import com.example.talkflow.chat.ChatFlags;
+import com.example.talkflow.chat.ChatStats;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -59,6 +62,7 @@ public final class MessageNotifier {
             watcher = null;
             watchedUid = uid;
             ChatFlags.watch(app, uid); // muted chats don't notify
+            Achievements.watch(uid);
             if (uid == null) return;
             watcher = FirebaseFirestore.getInstance().collection(BaseActivity.CHATS)
                     .whereArrayContains("members", uid)
@@ -75,6 +79,7 @@ public final class MessageNotifier {
     static void process(Context context, List<DocumentSnapshot> chats, String myUid, boolean live) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         boolean appVisible = appInForeground;
+        if (live) noteAchievements(chats, myUid);
         for (DocumentSnapshot chat : chats) {
             if (live) CallManager.onChatSnapshot(context, chat, myUid);
             notifyReaction(context, chat, myUid, prefs);
@@ -96,6 +101,19 @@ public final class MessageNotifier {
             TalkflowMessagingService.showMessageNotification(context, chat.getId(),
                     nameOf(chat, sender), chat.getString("lastMessage"));
         }
+    }
+
+    /** Achievements read off the chats: how many people I talk to and my longest streak now. */
+    private static void noteAchievements(List<DocumentSnapshot> chats, String myUid) {
+        int people = 0;
+        int streak = 0;
+        for (DocumentSnapshot chat : chats) {
+            if (chat.getId().equals(BaseActivity.chatIdFor(myUid, myUid))) continue; // Saved Messages
+            people++;
+            streak = Math.max(streak, ChatStats.currentStreak(chat));
+        }
+        Achievements.noteMax(AchievementCatalog.PEOPLE, people);
+        Achievements.noteMax(AchievementCatalog.STREAK, streak);
     }
 
     /** "Alex reacted 👍 to: hi" when the other person reacted to my message. */

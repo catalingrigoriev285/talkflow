@@ -11,6 +11,9 @@ import android.widget.Toast;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
+import com.example.talkflow.achievements.AchievementsActivity;
 import com.example.talkflow.call.CallActivity;
 import com.example.talkflow.chat.ChatActivity;
 import com.example.talkflow.chat.ChatStats;
@@ -36,8 +39,10 @@ import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.Source;
 
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 /** WhatsApp-style contact info: photo, name, last seen, mood, about, email, phone, gifts, stats and "Clear chat". */
 public class ContactInfoActivity extends BaseActivity {
@@ -91,6 +96,8 @@ public class ContactInfoActivity extends BaseActivity {
         findViewById(R.id.action_video_call).setOnClickListener(v -> CallActivity.startOutgoing(this, chatId, name, true));
         findViewById(R.id.action_gift).setOnClickListener(v -> sendGift(user));
         findViewById(R.id.gifts_open).setOnClickListener(v -> startActivity(GiftsActivity.intent(this, otherUid, name)));
+        findViewById(R.id.achievements_open).setOnClickListener(v ->
+                startActivity(AchievementsActivity.intent(this, otherUid, name)));
         findViewById(R.id.row_clear_chat).setOnClickListener(v -> ChatActivity.confirmClearChat(this, chatId));
     }
 
@@ -122,6 +129,7 @@ public class ContactInfoActivity extends BaseActivity {
         ((TextView) findViewById(R.id.name)).setText(name);
         ((TextView) findViewById(R.id.status)).setText(Presence.formatStatus(this, doc));
         bindMood();
+        bindAchievements();
 
         String bio = doc == null ? null : doc.getString("bio");
         ((TextView) findViewById(R.id.about)).setText(
@@ -207,6 +215,42 @@ public class ContactInfoActivity extends BaseActivity {
                             Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
             GiftEffects.play(this, gift, getString(R.string.gift_sent_to, name));
         });
+    }
+
+    /**
+     * The Achievements card: the latest few this person unlocked, as a strip that opens the
+     * whole collection. They come with the profile document, so it costs no read.
+     */
+    private void bindAchievements() {
+        Map<String, Long> shown = Achievements.shown(userDoc);
+        List<AchievementCatalog.Achievement> unlocked = new ArrayList<>();
+        for (AchievementCatalog.Achievement a : AchievementCatalog.all()) {
+            if (shown.containsKey(a.id)) unlocked.add(a);
+        }
+        findViewById(R.id.achievements_card).setVisibility(unlocked.isEmpty() ? View.GONE : View.VISIBLE);
+        if (unlocked.isEmpty()) return;
+        unlocked.sort((a, b) -> Long.compare(shown.get(b.id), shown.get(a.id)));
+        ((TextView) findViewById(R.id.achievements_title))
+                .setText(getString(R.string.achievements_title_count, unlocked.size()));
+        LinearLayout strip = findViewById(R.id.achievements_strip);
+        strip.removeAllViews();
+        int tile = dp(this, 52);
+        int gap = dp(this, 8);
+        int room = getResources().getDisplayMetrics().widthPixels - dp(this, 32);
+        int fits = Math.max(1, (room + gap) / (tile + gap));
+        for (int i = 0; i < unlocked.size() && i < fits; i++) {
+            AchievementCatalog.Achievement a = unlocked.get(i);
+            TextView view = new TextView(this);
+            view.setText(a.emoji);
+            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 26);
+            view.setTextColor(0xFF000000);
+            view.setGravity(android.view.Gravity.CENTER);
+            view.setBackground(AchievementCatalog.background(this, a, 14, true));
+            view.setContentDescription(a.name(this));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(tile, tile);
+            if (i > 0) params.setMarginStart(gap);
+            strip.addView(view, params);
+        }
     }
 
     /**

@@ -5,6 +5,8 @@ import android.content.Context;
 import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.media.MediaRepository;
 
 import com.google.android.gms.tasks.Task;
@@ -14,7 +16,9 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.WriteBatch;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -69,6 +73,15 @@ public final class MessageSender {
         if (extra != null) extra.add(batch, messageRef);
 
         boolean saved = myUid.equals(otherUid); // Saved Messages: nobody else to notify
+        Object kind = fields.get("type");
+        if (!saved && !"call".equals(kind)) {
+            List<String> counted = new ArrayList<>();
+            counted.add(AchievementCatalog.MESSAGES);
+            if ("voice".equals(kind)) counted.add(AchievementCatalog.VOICE);
+            if ("video_note".equals(kind)) counted.add(AchievementCatalog.VIDEO_NOTE);
+            if (fields.containsKey("story")) counted.add(AchievementCatalog.STORY_REPLY);
+            Achievements.add(batch, myUid, counted.toArray(new String[0]));
+        }
         Map<String, Object> chat = new HashMap<>();
         chat.put("members", BaseActivity.membersFor(myUid, otherUid));
         chat.put("lastMessage", preview);

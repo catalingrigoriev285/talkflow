@@ -245,6 +245,40 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- The achievements this person unlocked; the card appears when there are any. -->
+            <LinearLayout
+                android:id="@+id/achievements_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <View style="@style/Talkflow.SectionGap" />
+
+                <LinearLayout
+                    android:id="@+id/achievements_open"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/tf_background"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:orientation="vertical"
+                    android:paddingBottom="14dp">
+
+                    <TextView
+                        android:id="@+id/achievements_title"
+                        style="@style/Talkflow.SectionHeader"
+                        tools:text="Achievements · 12" />
+
+                    <LinearLayout
+                        android:id="@+id/achievements_strip"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- Streak and counts; ContactInfoActivity shows the card once something is known. -->
             <LinearLayout
                 android:id="@+id/stats_card"

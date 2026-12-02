@@ -49,6 +49,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.talkflow.BaseActivity;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.R;
 import com.example.talkflow.call.CallActivity;
 import com.example.talkflow.gifts.GiftCatalog;
@@ -1402,6 +1404,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             reaction.put("text", snippet(m));
             reaction.put("at", FieldValue.serverTimestamp());
             batch.update(chatRef, "reaction", reaction);
+            Achievements.add(batch, me, AchievementCatalog.REACTIONS);
         }
         if (!remove) adapter.animateReaction(m.id);
         messageList.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);

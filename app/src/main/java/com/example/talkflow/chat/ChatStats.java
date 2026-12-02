@@ -2,6 +2,8 @@ package com.example.talkflow.chat;
 
 import androidx.annotation.Nullable;
 
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.SetOptions;
@@ -62,7 +64,9 @@ public final class ChatStats {
         streak.put("by", by);
         long day = chat == null ? 0 : number(chat, "streak.day");
         if (chat != null && number(chat, "streak.by." + other) == today && day != today) {
-            streak.put("count", day == yesterday() ? number(chat, "streak.count") + 1 : 1);
+            long count = day == yesterday() ? number(chat, "streak.count") + 1 : 1;
+            streak.put("count", count);
+            Achievements.noteMax(AchievementCatalog.STREAK, count);
             streak.put("day", today);
         }
         Map<String, Object> data = new HashMap<>();

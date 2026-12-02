@@ -242,6 +242,12 @@
                 android:text="@string/gifts_mine" />
 
             <TextView
+                android:id="@+id/row_achievements"
+                style="@style/Talkflow.SettingsRow"
+                android:drawableStart="@drawable/ic_trophy"
+                android:text="@string/achievements_mine" />
+
+            <TextView
                 android:id="@+id/row_notifications"
                 style="@style/Talkflow.SettingsRow"
                 android:drawableStart="@drawable/ic_notifications"

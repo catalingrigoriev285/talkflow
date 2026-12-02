@@ -56,10 +56,11 @@ import java.util.Map;
  * Firestore layout:
  * <pre>
  * users/{uid}                    name, username, bio, status {emoji, text, until}, photoVersion, online, lastSeen,
- *                                createdAt, privacy {...}; email / phone only while shown
+ *                                createdAt, privacy {...}, achievements {id: millis}; email / phone only while shown
  * users/{uid}/gifts/{messageId}  gift, fromId, fromName, note, createdAt, hidden (received gifts)
  * private/{uid}                  phone, pinned {chatId: millis}, muted {chatId: true},
- *                                archived {chatId: true}, coins {balance, day} (owner only)
+ *                                archived {chatId: true}, coins {balance, day},
+ *                                achievements {counts {key: n}, unlocked {id: millis}} (owner only)
  * usernames/{lowercase}          uid
  * lookups/{e:email | p:digits}   uid
  * avatars/{uid}                  data (JPEG bytes), updatedAt

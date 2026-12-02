@@ -7,6 +7,8 @@ import android.text.TextUtils;
 import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.R;
 import com.example.talkflow.media.MediaRepository;
 
@@ -302,6 +304,7 @@ public final class Profiles {
         }
         batch.set(userRef(uid), Collections.singletonMap("username",
                 newLower == null ? FieldValue.delete() : newName), SetOptions.merge());
+        if (newLower != null) Achievements.add(batch, uid, AchievementCatalog.USERNAME);
         return batch.commit();
     }
 

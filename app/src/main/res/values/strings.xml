@@ -551,4 +551,87 @@
     <string name="privacy_section_activity">Activity</string>
     <string name="privacy_share_activity">Share my activity</string>
     <string name="privacy_share_activity_hint">The people you chat with see when you change your profile photo, set a status or add a story. Posts you publish yourself are always shared. Turning this off also removes what was shared so far.</string>
+
+    <!-- Achievements -->
+    <string name="achievements_mine">Achievements</string>
+    <string name="achievements_of">Achievements of %1$s</string>
+    <string name="achievements_title_count">Achievements · %1$d</string>
+    <string name="achievements_summary">%1$d of %2$d unlocked</string>
+    <string name="achievement_done">Unlocked</string>
+    <string name="achievement_locked">Not unlocked yet</string>
+    <string name="achievement_unlocked_on">Unlocked on %1$s</string>
+    <string name="achievement_progress" translatable="false">%1$d / %2$d</string>
+    <plurals name="achievement_unlocked">
+        <item quantity="one">Achievement unlocked · +%d coin</item>
+        <item quantity="other">Achievement unlocked · +%d coins</item>
+    </plurals>
+    <plurals name="achievement_reward">
+        <item quantity="one">Reward: %d coin</item>
+        <item quantity="other">Reward: %d coins</item>
+    </plurals>
+    <plurals name="achievement_reward_paid">
+        <item quantity="one">You got %d coin</item>
+        <item quantity="other">You got %d coins</item>
+    </plurals>
+    <string name="achievement_category_chat">Chat</string>
+    <string name="achievement_category_people">People</string>
+    <string name="achievement_category_gifts">Gifts and stories</string>
+    <string name="achievement_category_calls">Calls</string>
+    <string name="achievement_category_profile">Profile</string>
+    <string name="achievement_messages">Chatterbox</string>
+    <plurals name="achievement_messages_desc">
+        <item quantity="one">Send %d message</item>
+        <item quantity="other">Send %d messages</item>
+    </plurals>
+    <string name="achievement_reactions">Expressive</string>
+    <plurals name="achievement_reactions_desc">
+        <item quantity="one">React to %d message</item>
+        <item quantity="other">React to %d messages</item>
+    </plurals>
+    <string name="achievement_voice">Voice on</string>
+    <string name="achievement_voice_desc">Send a voice message</string>
+    <string name="achievement_video_note">In the round</string>
+    <string name="achievement_video_note_desc">Send a video message</string>
+    <string name="achievement_people">Social circle</string>
+    <plurals name="achievement_people_desc">
+        <item quantity="one">Chat with %d person</item>
+        <item quantity="other">Chat with %d people</item>
+    </plurals>
+    <string name="achievement_streak">On fire</string>
+    <plurals name="achievement_streak_desc">
+        <item quantity="one">Keep a streak going for %d day</item>
+        <item quantity="other">Keep a streak going for %d days</item>
+    </plurals>
+    <string name="achievement_shake">Shake on it</string>
+    <string name="achievement_shake_desc">Connect with someone nearby by shaking your phones</string>
+    <string name="achievement_gifts_sent">Generous</string>
+    <plurals name="achievement_gifts_sent_desc">
+        <item quantity="one">Send %d gift</item>
+        <item quantity="other">Send %d gifts</item>
+    </plurals>
+    <string name="achievement_gifts_received">Popular</string>
+    <plurals name="achievement_gifts_received_desc">
+        <item quantity="one">Receive %d gift</item>
+        <item quantity="other">Receive %d gifts</item>
+    </plurals>
+    <string name="achievement_stories">Storyteller</string>
+    <plurals name="achievement_stories_desc">
+        <item quantity="one">Post %d story</item>
+        <item quantity="other">Post %d stories</item>
+    </plurals>
+    <string name="achievement_story_reply">Front row</string>
+    <string name="achievement_story_reply_desc">Reply or react to a story</string>
+    <string name="achievement_calls">On the line</string>
+    <plurals name="achievement_calls_desc">
+        <item quantity="one">Have %d call</item>
+        <item quantity="other">Have %d calls</item>
+    </plurals>
+    <string name="achievement_video_call">Face to face</string>
+    <string name="achievement_video_call_desc">Have a video call</string>
+    <string name="achievement_photo">Say cheese</string>
+    <string name="achievement_photo_desc">Add a profile photo</string>
+    <string name="achievement_username">Name tag</string>
+    <string name="achievement_username_desc">Choose a username</string>
+    <string name="achievement_status">In the mood</string>
+    <string name="achievement_status_desc">Set a status</string>
 </resources>

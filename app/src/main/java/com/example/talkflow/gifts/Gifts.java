@@ -6,6 +6,8 @@ import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.chat.MessageSender;
 
 import com.google.android.gms.tasks.Task;
@@ -147,6 +149,7 @@ public final class Gifts {
                     coins.put("balance", FieldValue.increment(-gift.price));
                     Map<String, Object> data = new HashMap<>();
                     data.put("coins", coins);
+                    data.putAll(Achievements.increments(AchievementCatalog.GIFTS_SENT));
                     batch.set(privateRef(me), data, SetOptions.merge());
                 });
     }

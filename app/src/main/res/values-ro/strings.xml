@@ -551,4 +551,97 @@
     <string name="privacy_section_activity">Activitate</string>
     <string name="privacy_share_activity">Distribuie activitatea mea</string>
     <string name="privacy_share_activity_hint">Persoanele cu care vorbești văd când îți schimbi fotografia de profil, îți setezi un status sau adaugi o poveste. Postările pe care le publici tu sunt distribuite mereu. Dezactivarea elimină și ce a fost distribuit până acum.</string>
+
+    <!-- Achievements -->
+    <string name="achievements_mine">Realizări</string>
+    <string name="achievements_of">Realizările lui %1$s</string>
+    <string name="achievements_title_count">Realizări · %1$d</string>
+    <string name="achievements_summary">%1$d din %2$d deblocate</string>
+    <string name="achievement_done">Deblocată</string>
+    <string name="achievement_locked">Încă nedeblocată</string>
+    <string name="achievement_unlocked_on">Deblocată pe %1$s</string>
+    <plurals name="achievement_unlocked">
+        <item quantity="one">Realizare deblocată · +%d monedă</item>
+        <item quantity="few">Realizare deblocată · +%d monede</item>
+        <item quantity="other">Realizare deblocată · +%d de monede</item>
+    </plurals>
+    <plurals name="achievement_reward">
+        <item quantity="one">Recompensă: %d monedă</item>
+        <item quantity="few">Recompensă: %d monede</item>
+        <item quantity="other">Recompensă: %d de monede</item>
+    </plurals>
+    <plurals name="achievement_reward_paid">
+        <item quantity="one">Ai primit %d monedă</item>
+        <item quantity="few">Ai primit %d monede</item>
+        <item quantity="other">Ai primit %d de monede</item>
+    </plurals>
+    <string name="achievement_category_chat">Conversații</string>
+    <string name="achievement_category_people">Oameni</string>
+    <string name="achievement_category_gifts">Cadouri și povești</string>
+    <string name="achievement_category_calls">Apeluri</string>
+    <string name="achievement_category_profile">Profil</string>
+    <string name="achievement_messages">Vorbăreț</string>
+    <plurals name="achievement_messages_desc">
+        <item quantity="one">Trimite %d mesaj</item>
+        <item quantity="few">Trimite %d mesaje</item>
+        <item quantity="other">Trimite %d de mesaje</item>
+    </plurals>
+    <string name="achievement_reactions">Expresiv</string>
+    <plurals name="achievement_reactions_desc">
+        <item quantity="one">Reacționează la %d mesaj</item>
+        <item quantity="few">Reacționează la %d mesaje</item>
+        <item quantity="other">Reacționează la %d de mesaje</item>
+    </plurals>
+    <string name="achievement_voice">Cu voce tare</string>
+    <string name="achievement_voice_desc">Trimite un mesaj vocal</string>
+    <string name="achievement_video_note">În cerc</string>
+    <string name="achievement_video_note_desc">Trimite un mesaj video</string>
+    <string name="achievement_people">Cerc de prieteni</string>
+    <plurals name="achievement_people_desc">
+        <item quantity="one">Vorbește cu %d persoană</item>
+        <item quantity="few">Vorbește cu %d persoane</item>
+        <item quantity="other">Vorbește cu %d de persoane</item>
+    </plurals>
+    <string name="achievement_streak">În flăcări</string>
+    <plurals name="achievement_streak_desc">
+        <item quantity="one">Păstrează o serie timp de %d zi</item>
+        <item quantity="few">Păstrează o serie timp de %d zile</item>
+        <item quantity="other">Păstrează o serie timp de %d de zile</item>
+    </plurals>
+    <string name="achievement_shake">Bate palma</string>
+    <string name="achievement_shake_desc">Conectează-te cu cineva din apropiere scuturând telefoanele</string>
+    <string name="achievement_gifts_sent">Generos</string>
+    <plurals name="achievement_gifts_sent_desc">
+        <item quantity="one">Trimite %d cadou</item>
+        <item quantity="few">Trimite %d cadouri</item>
+        <item quantity="other">Trimite %d de cadouri</item>
+    </plurals>
+    <string name="achievement_gifts_received">Popular</string>
+    <plurals name="achievement_gifts_received_desc">
+        <item quantity="one">Primește %d cadou</item>
+        <item quantity="few">Primește %d cadouri</item>
+        <item quantity="other">Primește %d de cadouri</item>
+    </plurals>
+    <string name="achievement_stories">Povestitor</string>
+    <plurals name="achievement_stories_desc">
+        <item quantity="one">Publică %d poveste</item>
+        <item quantity="few">Publică %d povești</item>
+        <item quantity="other">Publică %d de povești</item>
+    </plurals>
+    <string name="achievement_story_reply">În primul rând</string>
+    <string name="achievement_story_reply_desc">Răspunde sau reacționează la o poveste</string>
+    <string name="achievement_calls">Pe fir</string>
+    <plurals name="achievement_calls_desc">
+        <item quantity="one">Poartă %d apel</item>
+        <item quantity="few">Poartă %d apeluri</item>
+        <item quantity="other">Poartă %d de apeluri</item>
+    </plurals>
+    <string name="achievement_video_call">Față în față</string>
+    <string name="achievement_video_call_desc">Poartă un apel video</string>
+    <string name="achievement_photo">Zâmbește</string>
+    <string name="achievement_photo_desc">Adaugă o fotografie de profil</string>
+    <string name="achievement_username">Ecuson</string>
+    <string name="achievement_username_desc">Alege un nume de utilizator</string>
+    <string name="achievement_status">În dispoziție</string>
+    <string name="achievement_status_desc">Setează un status</string>
 </resources>

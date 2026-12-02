@@ -5,6 +5,8 @@ import android.content.Context;
 import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.feed.Feed;
 
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -77,6 +79,7 @@ public final class Status {
             map.put("text", status.text);
             if (status.until != null) map.put("until", new com.google.firebase.Timestamp(status.until));
             data.put("status", map);
+            Achievements.add(batch, uid, AchievementCatalog.STATUS);
         }
         batch.set(FirebaseFirestore.getInstance().collection(BaseActivity.USERS).document(uid),
                 data, SetOptions.merge());

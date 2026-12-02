@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -36,12 +37,26 @@ public final class GiftEffects {
     }
 
     public static void play(Activity activity, GiftCatalog.Gift gift, @Nullable CharSequence caption) {
-        if (activity.isFinishing() || activity.isDestroyed()) return;
+        play(activity, gift.emoji, GiftCatalog.background(activity, gift, 100),
+                activity.getString(gift.nameRes), caption, null);
+    }
+
+    /**
+     * The same effect for anything drawn as an emoji on a round card (an unlocked achievement).
+     *
+     * @param onClosed run when it closes, however that happens
+     */
+    public static void play(Activity activity, String symbol, Drawable background, CharSequence title,
+                            @Nullable CharSequence caption, @Nullable Runnable onClosed) {
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            if (onClosed != null) onClosed.run();
+            return;
+        }
         Dialog dialog = new Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar);
         FrameLayout root = new FrameLayout(activity);
         root.setBackgroundColor(0xB3000000);
 
-        Burst burst = new Burst(activity, gift.emoji);
+        Burst burst = new Burst(activity, symbol);
         root.addView(burst, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -49,14 +64,14 @@ public final class GiftEffects {
         center.setOrientation(LinearLayout.VERTICAL);
         center.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView emoji = new TextView(activity);
-        emoji.setText(gift.emoji);
+        emoji.setText(symbol);
         emoji.setTextSize(TypedValue.COMPLEX_UNIT_SP, 96);
         emoji.setTextColor(0xFF000000);
         emoji.setGravity(Gravity.CENTER);
         int size = BaseActivity.dp(activity, 200);
-        emoji.setBackground(GiftCatalog.background(activity, gift, 100));
+        emoji.setBackground(background);
         center.addView(emoji, new LinearLayout.LayoutParams(size, size));
-        TextView name = label(activity, activity.getString(gift.nameRes), 24);
+        TextView name = label(activity, title, 24);
         name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         center.addView(name);
         if (caption != null && caption.length() > 0) center.addView(label(activity, caption, 16));
@@ -72,6 +87,7 @@ public final class GiftEffects {
             root.removeCallbacks(close);
             burst.stop();
             emoji.animate().cancel();
+            if (onClosed != null) onClosed.run();
         });
         dialog.show();
 

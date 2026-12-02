@@ -21,6 +21,8 @@ import androidx.annotation.StringRes;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.chat.MessageAdapter;
 import com.example.talkflow.chat.MessageSender;
 import com.example.talkflow.nearby.NearbyLink;
@@ -531,7 +533,14 @@ public final class CallManager {
             switch (state) {
                 case CONNECTED:
                 case COMPLETED:
-                    if (call.connectedAt == 0) call.connectedAt = System.currentTimeMillis();
+                    if (call.connectedAt == 0) {
+                        call.connectedAt = System.currentTimeMillis();
+                        if (call.video) {
+                            Achievements.note(AchievementCatalog.CALLS, AchievementCatalog.VIDEO_CALL);
+                        } else {
+                            Achievements.note(AchievementCatalog.CALLS);
+                        }
+                    }
                     call.state = State.ACTIVE;
                     call.disconnectedAt = 0;
                     notifyChanged();

@@ -13,6 +13,8 @@ import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 import com.example.talkflow.feed.Feed;
 
 import com.google.firebase.firestore.Blob;
@@ -175,6 +177,7 @@ public final class AvatarLoader {
                 .set(db.collection(AVATARS).document(uid), avatar)
                 .set(db.collection(BaseActivity.USERS).document(uid), profile, SetOptions.merge());
         Feed.addPhotoEvent(context, batch, uid);
+        Achievements.add(batch, uid, AchievementCatalog.PHOTO);
         batch.commit()
                 .addOnSuccessListener(v -> onSuccess.run())
                 .addOnFailureListener(onFailure::onResult);

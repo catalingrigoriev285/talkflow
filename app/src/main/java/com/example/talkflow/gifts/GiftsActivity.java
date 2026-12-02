@@ -15,6 +15,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -76,6 +78,7 @@ public class GiftsActivity extends BaseActivity {
                 .addOnSuccessListener(snapshot -> {
                     gifts.clear();
                     gifts.addAll(Gifts.list(snapshot));
+                    if (mine) Achievements.noteMax(AchievementCatalog.GIFTS_RECEIVED, gifts.size());
                     changed();
                 })
                 .addOnFailureListener(e ->

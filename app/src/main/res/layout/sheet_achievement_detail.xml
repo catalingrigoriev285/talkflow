@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One achievement: what it is for, how far I am (or when it was unlocked) and its reward. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="28dp">
+
+    <TextView
+        android:id="@+id/achievement_emoji"
+        android:layout_width="128dp"
+        android:layout_height="128dp"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:textColor="@color/black"
+        android:textSize="64sp"
+        tools:background="@color/tf_primary"
+        tools:text="💬" />
+
+    <TextView
+        android:id="@+id/achievement_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:textColor="@color/tf_text_primary"
+        android:textSize="18sp"
+        tools:text="Chatterbox II" />
+
+    <TextView
+        android:id="@+id/achievement_desc"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:textColor="@color/tf_text_primary"
+        android:textSize="16sp"
+        tools:text="Send 500 messages" />
+
+    <ProgressBar
+        android:id="@+id/achievement_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:progressTint="@color/tf_primary"
+        android:visibility="gone"
+        tools:max="500"
+        tools:progress="340"
+        tools:visibility="visible" />
+
+    <TextView
+        android:id="@+id/achievement_state"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:textColor="@color/tf_text_secondary"
+        android:textSize="14sp"
+        tools:text="340 / 500" />
+
+    <TextView
+        android:id="@+id/achievement_reward"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:drawablePadding="6dp"
+        android:gravity="center_vertical"
+        android:textColor="@color/tf_text_primary"
+        android:textSize="14sp"
+        app:drawableStartCompat="@drawable/ic_coin"
+        tools:text="Reward: 25 coins" />
+</LinearLayout>

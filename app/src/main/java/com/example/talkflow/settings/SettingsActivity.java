@@ -24,6 +24,9 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 
 import com.example.talkflow.BaseActivity;
+import com.example.talkflow.achievements.AchievementCatalog;
+import com.example.talkflow.achievements.Achievements;
+import com.example.talkflow.achievements.AchievementsActivity;
 import com.example.talkflow.gifts.GiftsActivity;
 import com.example.talkflow.R;
 import com.example.talkflow.auth.LoginActivity;
@@ -106,6 +109,8 @@ public class SettingsActivity extends BaseActivity {
                 Toast.makeText(this, R.string.email_read_only, Toast.LENGTH_SHORT).show());
         findViewById(R.id.change_photo_fab).setOnClickListener(v -> choosePhoto());
 
+        findViewById(R.id.row_achievements).setOnClickListener(v ->
+                startActivity(AchievementsActivity.intent(this, user.getUid(), null)));
         findViewById(R.id.row_gifts).setOnClickListener(v ->
                 startActivity(GiftsActivity.intent(this, user.getUid(), null)));
         findViewById(R.id.row_data).setOnClickListener(v ->
@@ -153,6 +158,11 @@ public class SettingsActivity extends BaseActivity {
             bio = doc.getString("bio");
             status = Status.from(doc);
             AvatarLoader.noteVersion(user.getUid(), doc.getLong("photoVersion"));
+            // Achievements for what the profile already had before they existed.
+            Long photo = doc.getLong("photoVersion");
+            if (photo != null && photo > 0) Achievements.noteMax(AchievementCatalog.PHOTO, 1);
+            if (!TextUtils.isEmpty(username)) Achievements.noteMax(AchievementCatalog.USERNAME, 1);
+            if (status != null) Achievements.noteMax(AchievementCatalog.STATUS, 1);
         } else {
             name = user.getDisplayName();
         }

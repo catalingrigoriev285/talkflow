@@ -48,6 +48,7 @@ Classes are grouped into packages by feature. A member used from another package
 | `media` | `MediaRepository`, `AvatarLoader`, `VoiceRecorder`, `VoicePlayer`, `VideoNoteRecorder`, `VideoNotePlayer` |
 | `call` | `CallActivity`, `CallsActivity`, `CallManager`, `CallSession`, `CallService`, `CallSignaling`, `FirestoreSignaling`, `CallActionReceiver` |
 | `gifts` | `GiftCatalog`, `Gifts`, `GiftSheet`, `GiftEffects`, `GiftsActivity` |
+| `achievements` | `AchievementCatalog`, `Achievements`, `AchievementsActivity` |
 | `nearby` | `NearbyActivity`, `NearbyLink`, `NearbySignaling`, `RadarView`, `ShakeDetector` |
 | `stories` | `Stories`, `StoryViewerActivity`, `StoryComposeActivity` |
 | `feed` | `Feed`, `FeedActivity` |
@@ -75,6 +76,7 @@ Resources are not grouped: everything stays in the single `app/src/main/res` (pe
 
 ```
 users/{uid}                    name, username, bio, status {emoji, text, until}, photoVersion, online, lastSeen, createdAt,
+                               achievements {id: millis}   (unlocked achievements, see "Achievements"),
                                privacy {email, phone: everybody|nobody, findByEmail, findByPhone, shareTyping,
                                         shareActivity (absent = true)},
                                email (lowercase) / phone — only while the owner shows them
@@ -82,7 +84,8 @@ users/{uid}/gifts/{messageId}  gift (catalog id), fromId, fromName, note (≤ 20
                                (received gifts; the id is the gift message's id, see "Gifts and stickers")
 private/{uid}                  phone (owner-only copy), pinned {chatId: millis}, muted {chatId: true},
                                archived {chatId: true}   (my chat list flags, see ChatFlags),
-                               coins {balance, day (yyyyMMdd)}   (pays for gifts)
+                               coins {balance, day (yyyyMMdd)}   (pays for gifts),
+                               achievements {counts {key: n}, unlocked {id: millis}}   (see "Achievements")
 usernames/{lowercase}          uid    (unique username claim)
 lookups/{e:<email>|p:<digits>} uid    (exact-match search index, "find me by email/phone")
 avatars/{uid}                  data (JPEG bytes ≤ 200 KB), updatedAt
@@ -205,6 +208,18 @@ Telegram-style gifts (`gifts/` package), paid with free coins because Spark has 
 - **Reading costs reads only when something changed**: `Feed.fetch` stores `marker:rev:count` per friend in SharedPreferences `talkflow_feed` and asks the server (`orderBy createdAt desc limit 20`) only when the pair differs or the cache holds fewer documents than were fetched (cleared local database → `Feed.clearFetched`); otherwise `Source.CACHE`. `FeedActivity` asks again only when a friend's pair changes, not on every chat snapshot. Readers hide events past `expiresAt` and statuses past `until`.
 - The "new activity" dot (drawer item's action view and `ic_menu_dot` on the toolbar) is on while a non-archived chat's `feed.{other}` is later than `Feed.seenAt`; opening the feed sets it. Archived chats are left out of the feed. The prefs are cleared on sign-out.
 - A profile photo event shows the current avatar (old photos aren't kept); `Feed.notePhoto` + `AvatarLoader.invalidate` make it load again. There are no notifications for activity and no paging (20 newest items per person).
+
+### Achievements
+
+Collectible badges for social actions (`achievements/` package), paid with coins. No server, so the phone counts and unlocks; like the coins, nothing verifies it and a modified client can unlock anything.
+
+- `AchievementCatalog` is the fixed list in the app (32): each entry watches a counter key and unlocks at a goal. Counted ones come in three tiers with their own ids (`messages_1`…`_3`, shown as "Chatterbox I / II / III" on bronze / silver / gold gradients); one-time ones use the key as id. Rewards are 10 / 25 / 100 coins by tier, 10 for one-time ones. An unknown id is ignored. Locked badges are grey.
+- **Progress** is `private/{uid}.achievements {counts {key: n}, unlocked {id: millis}}`; `users/{uid}.achievements {id: millis}` is the public copy (in `profileKeys()`, the rules only bound its size), so contact info shows it from the profile document it already reads.
+- **Counting** goes through `Achievements`: `add(batch, uid, keys…)` inside the batch of the thing counted (`MessageSender.send` for messages / voice / video circles / story replies, never call logs or Saved Messages; `Stories.post`; `ChatActivity.react`; `AvatarLoader.upload`; `Profiles.setUsername`; `Status.save`), `increments(keys…)` merged into the gift's own `private/{uid}` write, `note(keys…)` where there is no batch (a call connecting in `CallManager`, a shake match), and `noteMax(key, value)` for levels: people and the best current streak from `MessageNotifier.process` (live), my streak bump in `ChatStats.noteSent`, received gifts (`GiftsActivity`, and one `count()` when my achievements screen opens), and an existing photo / username / status from `SettingsActivity.showProfile`. A counter stops being written once it has passed its gold goal; until then a sent message costs one more document write in its batch.
+- **Unlocking**: one listener on `private/{uid}` (`Achievements.watch`, beside `ChatFlags.watch` in `MessageNotifier`'s auth listener). On a snapshot from the server, everything that reached its goal is unlocked in one transaction that re-reads `unlocked`, writes both copies and `increment`s the coins, so two phones pay once. It needs a connection; offline, the unlock happens with the next server snapshot. Rewards may take the balance over the daily cap of 500 (`Gifts.balance` keeps the larger number).
+- **Celebration**: the phone whose transaction did the unlock queues it and plays `GiftEffects.play` (the generic overload) on the resumed activity, tracked by `registerActivityLifecycleCallbacks` in `TalkflowApp`; never over `CallActivity` or `StoryViewerActivity`, where it waits for the next screen. The queue is in memory only.
+- `AchievementsActivity` (Settings → Achievements, or the Achievements card on contact info) shows the whole catalog by category, reusing `item_gift.xml` / `item_gift_header.xml`: mine live with progress, someone else's from one `get()` of their profile.
+- Messages, stories, calls and reactions from before the feature are not counted; removing a reaction and adding it again counts twice.
 
 ### Video circles
 
