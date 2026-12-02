@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Data and Storage: storage usage, the local database and automatic media download. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/tf_background"
+    android:orientation="vertical"
+    tools:context=".DataStorageActivity">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/tf_toolbar"
+        android:theme="@style/ThemeOverlay.Talkflow.Toolbar"
+        app:liftOnScroll="false">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            style="@style/Widget.Talkflow.Toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:title="@string/settings_data" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Talkflow.SectionHeader"
+                android:text="@string/storage_section_disk" />
+
+            <LinearLayout
+                android:id="@+id/row_storage_usage"
+                style="@style/Talkflow.ValueRow">
+
+                <ImageView
+                    style="@style/Talkflow.ValueRowIcon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_storage" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Talkflow.ValueRowTitle"
+                        android:text="@string/storage_usage" />
+
+                    <TextView
+                        android:id="@+id/storage_usage_value"
+                        style="@style/Talkflow.ValueRowValue"
+                        android:text="@string/storage_calculating" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_database"
+                style="@style/Talkflow.ValueRow">
+
+                <ImageView
+                    style="@style/Talkflow.ValueRowIcon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chat" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Talkflow.ValueRowTitle"
+                        android:text="@string/storage_database" />
+
+                    <TextView
+                        android:id="@+id/storage_database_value"
+                        style="@style/Talkflow.ValueRowValue"
+                        android:text="@string/storage_calculating" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <View style="@style/Talkflow.SectionGap" />
+
+            <TextView
+                style="@style/Talkflow.SectionHeader"
+                android:text="@string/auto_download_mobile" />
+
+            <LinearLayout
+                android:id="@+id/row_auto_photos_mobile"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    style="@style/Talkflow.SettingsRow"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:clickable="false"
+                    android:drawableStart="@drawable/ic_image"
+                    android:focusable="false"
+                    android:text="@string/storage_cat_photos" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_auto_photos_mobile"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_auto_video_mobile"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    style="@style/Talkflow.SettingsRow"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:clickable="false"
+                    android:drawableStart="@drawable/ic_videocam"
+                    android:focusable="false"
+                    android:text="@string/storage_cat_video_notes" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_auto_video_mobile"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <View style="@style/Talkflow.SectionGap" />
+
+            <TextView
+                style="@style/Talkflow.SectionHeader"
+                android:text="@string/auto_download_wifi" />
+
+            <LinearLayout
+                android:id="@+id/row_auto_photos_wifi"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    style="@style/Talkflow.SettingsRow"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:clickable="false"
+                    android:drawableStart="@drawable/ic_image"
+                    android:focusable="false"
+                    android:text="@string/storage_cat_photos" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_auto_photos_wifi"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_auto_video_wifi"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    style="@style/Talkflow.SettingsRow"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:clickable="false"
+                    android:drawableStart="@drawable/ic_videocam"
+                    android:focusable="false"
+                    android:text="@string/storage_cat_video_notes" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_auto_video_wifi"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Talkflow.SettingsHint"
+                android:text="@string/auto_download_hint" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

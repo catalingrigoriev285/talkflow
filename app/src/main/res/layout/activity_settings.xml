@@ -233,12 +233,6 @@
                 android:drawableStart="@drawable/ic_chat"
                 android:text="@string/settings_chat" />
 
-            <TextView
-                android:id="@+id/row_devices"
-                style="@style/Talkflow.SettingsRow"
-                android:drawableStart="@drawable/ic_devices"
-                android:text="@string/settings_devices" />
-
             <LinearLayout
                 android:id="@+id/row_language"
                 style="@style/Talkflow.ValueRow">
@@ -264,30 +258,6 @@
                         tools:text="English" />
                 </LinearLayout>
             </LinearLayout>
-
-            <View style="@style/Talkflow.SectionGap" />
-
-            <TextView
-                style="@style/Talkflow.SectionHeader"
-                android:text="@string/section_help" />
-
-            <TextView
-                android:id="@+id/row_ask_question"
-                style="@style/Talkflow.SettingsRow"
-                android:drawableStart="@drawable/ic_chat"
-                android:text="@string/help_ask" />
-
-            <TextView
-                android:id="@+id/row_faq"
-                style="@style/Talkflow.SettingsRow"
-                android:drawableStart="@drawable/ic_help"
-                android:text="@string/help_faq" />
-
-            <TextView
-                android:id="@+id/row_privacy_policy"
-                style="@style/Talkflow.SettingsRow"
-                android:drawableStart="@drawable/ic_info"
-                android:text="@string/help_privacy_policy" />
 
             <View style="@style/Talkflow.SectionGap" />
 

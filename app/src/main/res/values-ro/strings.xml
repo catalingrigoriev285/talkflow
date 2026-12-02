@@ -1,7 +1,6 @@
 <resources>
     <string name="app_name">Talkflow</string>
     <string name="app_tagline">Comunicare securizată</string>
-    <string name="coming_soon">În curând</string>
 
     <!-- Login -->
     <string name="login_subtitle">Bine ai revenit! Conectează-te pentru a continua.</string>
@@ -50,13 +49,11 @@
     <string name="open_menu">Deschide meniul</string>
     <string name="action_search">Caută</string>
     <string name="new_message">Mesaj nou</string>
-    <string name="nav_new_group">Grup nou</string>
     <string name="nav_contacts">Contacte</string>
     <string name="nav_calls">Apeluri</string>
     <string name="nav_saved">Mesaje salvate</string>
     <string name="nav_settings">Setări</string>
     <string name="nav_invite">Invită prieteni</string>
-    <string name="nav_faq">Funcții Talkflow</string>
     <string name="toggle_night_mode">Comută modul de noapte</string>
     <string name="no_chats">Nicio conversație încă.\nApasă pe creion pentru a începe o conversație.</string>
     <string name="search_hint">Caută…</string>
@@ -179,7 +176,6 @@
     <string name="settings_title">Setări</string>
     <string name="section_account">Cont</string>
     <string name="section_settings">Setări</string>
-    <string name="section_help">Ajutor</string>
     <string name="label_phone">Apasă pentru a schimba numărul de telefon</string>
     <string name="label_email">Email</string>
     <string name="label_bio">Despre</string>
@@ -188,11 +184,7 @@
     <string name="settings_privacy">Confidențialitate și securitate</string>
     <string name="settings_data">Date și stocare</string>
     <string name="settings_chat">Setări conversații</string>
-    <string name="settings_devices">Dispozitive</string>
     <string name="settings_language">Limbă</string>
-    <string name="help_ask">Pune o întrebare</string>
-    <string name="help_faq">Întrebări frecvente Talkflow</string>
-    <string name="help_privacy_policy">Politica de confidențialitate</string>
     <string name="log_out">Deconectare</string>
     <string name="log_out_confirm">Sigur vrei să te deconectezi?</string>
     <string name="cancel">Anulează</string>
@@ -308,4 +300,52 @@
     <string name="reaction_with">Reacționează cu %1$s</string>
     <string name="notification_reaction">A reacționat cu %1$s la: %2$s</string>
     <string name="notification_reaction_no_preview">A reacționat cu %1$s la mesajul tău</string>
+
+    <!-- Calls page -->
+    <string name="calls_all">Toate</string>
+    <string name="calls_missed">Ratate</string>
+    <string name="calls_empty">Niciun apel încă</string>
+    <string name="calls_empty_missed">Niciun apel ratat</string>
+    <string name="calls_yesterday_at">Ieri, %1$s</string>
+    <plurals name="calls_delete">
+        <item quantity="one">Ștergi acest apel din istoricul apelurilor?</item>
+        <item quantity="few">Ștergi aceste %d apeluri din istoricul apelurilor?</item>
+        <item quantity="other">Ștergi aceste %d de apeluri din istoricul apelurilor?</item>
+    </plurals>
+
+    <!-- Data and Storage -->
+    <string name="download">Descarcă</string>
+    <string name="storage_section_disk">Spațiu pe disc</string>
+    <string name="storage_usage">Utilizarea stocării</string>
+    <string name="storage_calculating">Se calculează…</string>
+    <string name="storage_database">Baza de date locală</string>
+    <string name="storage_db_clear_title">Ștergi baza de date locală?</string>
+    <string name="storage_db_clear_message">Talkflow păstrează mesajele pe acest dispozitiv ca să deschidă conversațiile instant și să funcționeze offline. Ștergerea eliberează %1$s. Mesajele se descarcă din nou, iar aplicația repornește.</string>
+    <string name="storage_db_clear">Șterge și repornește</string>
+    <string name="storage_db_pending">Unele mesaje încă se trimit. Conectează-te la internet și încearcă din nou.</string>
+    <string name="auto_download_mobile">Descărcare automată pe date mobile</string>
+    <string name="auto_download_wifi">Descărcare automată pe Wi-Fi</string>
+    <string name="auto_download_hint">Mesajele vocale și fișierele se descarcă atunci când le deschizi. Fișierele media care nu se descarcă automat au un buton de descărcare.</string>
+    <string name="storage_total_hint">Talkflow folosește %1$s din spațiul de stocare al dispozitivului.</string>
+    <string name="storage_cat_photos">Fotografii</string>
+    <string name="storage_cat_video_notes">Mesaje video</string>
+    <string name="storage_cat_voice">Mesaje vocale</string>
+    <string name="storage_cat_files">Fișiere</string>
+    <string name="storage_cat_avatars">Fotografii de profil</string>
+    <string name="storage_cat_other">Altele</string>
+    <string name="storage_clear_button">Golește memoria cache (%1$s)</string>
+    <string name="storage_clear_button_empty">Golește memoria cache</string>
+    <string name="storage_clear_title">Golești memoria cache?</string>
+    <string name="storage_clear_message">%1$s vor fi șterși de pe acest dispozitiv. Fișierele media rămân în cloud și se descarcă din nou când le deschizi.</string>
+    <string name="storage_clear">Golește</string>
+    <string name="storage_cleared">Memoria cache a fost golită</string>
+    <string name="storage_section_auto">Curățare automată</string>
+    <string name="storage_keep_media">Păstrează fișierele media</string>
+    <string name="storage_max_size">Dimensiunea maximă a cache-ului</string>
+    <string name="storage_keep_3_days">3 zile</string>
+    <string name="storage_keep_week">1 săptămână</string>
+    <string name="storage_keep_month">1 lună</string>
+    <string name="storage_keep_forever">Pentru totdeauna</string>
+    <string name="storage_no_limit">Fără limită</string>
+    <string name="storage_limits_hint">Fotografiile, videoclipurile, mesajele vocale și fișierele pe care nu le-ai deschis de mai mult timp decât atât sunt șterse de pe dispozitiv, cele mai vechi primele când memoria cache e plină. Rămân în cloud și se descarcă din nou când ai nevoie de ele.</string>
 </resources>

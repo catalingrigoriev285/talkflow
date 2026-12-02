@@ -126,6 +126,11 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
     private String otherName = "";
     private boolean showTicks = true;
     private int textSizeSp = 16;
+    /** Data and Storage → automatic media download, for the current network. */
+    private boolean autoPhotos = true;
+    private boolean autoVideoNotes = true;
+    /** Media the user tapped to download although it isn't downloaded automatically. */
+    private final java.util.Set<String> requested = new java.util.HashSet<>();
     /** The message whose reaction (mine) was just added: its chip pops in once. */
     @Nullable
     private String popReactionId;
@@ -152,6 +157,20 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
 
     void setTextSizeSp(int sp) {
         textSizeSp = sp;
+    }
+
+    /** Applies the automatic-download settings; rebinds when they changed. */
+    @SuppressLint("NotifyDataSetChanged")
+    void setAutoDownload(boolean photos, boolean videoNotes) {
+        if (photos == autoPhotos && videoNotes == autoVideoNotes) return;
+        autoPhotos = photos;
+        autoVideoNotes = videoNotes;
+        notifyDataSetChanged();
+    }
+
+    /** Whether showing this media now would download it although the user didn't ask for that. */
+    private boolean needsTap(Context context, String mediaId, boolean auto) {
+        return !auto && !requested.contains(mediaId) && !MediaRepository.isCached(context, mediaId);
     }
 
     int indexOf(String messageId) {
@@ -275,7 +294,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
             h.bubble.setBackground(null);
         }
         bindImage(h, m, context);
-        bindVideoNote(h, m, context);
+        bindVideoNote(h, m);
         bindVoice(h, m);
         bindFile(h, m, context);
         bindCall(h, m, context);
@@ -328,6 +347,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
     private void hideMediaParts(Holder h) {
         h.replyQuote.setVisibility(View.GONE);
         h.image.setVisibility(View.GONE);
+        h.imageDownload.setVisibility(View.GONE);
         h.voiceRow.setVisibility(View.GONE);
         h.fileRow.setVisibility(View.GONE);
         h.callRow.setVisibility(View.GONE);
@@ -401,6 +421,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
     private void bindImage(Holder h, Message m, Context context) {
         if (!Message.IMAGE.equals(m.kind) || m.mediaId == null) {
             h.image.setVisibility(View.GONE);
+            h.imageDownload.setVisibility(View.GONE);
             return;
         }
         h.image.setVisibility(View.VISIBLE);
@@ -414,10 +435,22 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         h.image.setLayoutParams(params);
         h.image.setImageDrawable(null);
         h.image.setTag(m.mediaId);
-        MediaRepository.loadBitmap(context, chatId, m.mediaId, 720, bitmap -> {
-            if (bitmap != null && m.mediaId.equals(h.image.getTag())) h.image.setImageBitmap(bitmap);
-        });
-        h.image.setOnClickListener(v -> listener.onImageClick(m));
+        boolean tapToDownload = needsTap(context, m.mediaId, autoPhotos);
+        h.imageDownload.setVisibility(tapToDownload ? View.VISIBLE : View.GONE);
+        if (tapToDownload) {
+            View.OnClickListener download = v -> {
+                requested.add(m.mediaId);
+                int position = h.getAdapterPosition();
+                if (position != RecyclerView.NO_POSITION) notifyItemChanged(position);
+            };
+            h.image.setOnClickListener(download);
+            h.imageDownload.setOnClickListener(download);
+        } else {
+            MediaRepository.loadBitmap(context, chatId, m.mediaId, 720, bitmap -> {
+                if (bitmap != null && m.mediaId.equals(h.image.getTag())) h.image.setImageBitmap(bitmap);
+            });
+            h.image.setOnClickListener(v -> listener.onImageClick(m));
+        }
         h.image.setOnLongClickListener(v -> {
             listener.onMessageLongPress(m, h.bubble);
             return true;
@@ -478,23 +511,17 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         });
     }
 
-    private void bindVideoNote(Holder h, Message m, Context context) {
+    private void bindVideoNote(Holder h, Message m) {
         if (!Message.VIDEO_NOTE.equals(m.kind) || m.mediaId == null) {
             h.videoNote.setVisibility(View.GONE);
             VideoNotePlayer.detachIfAttached(h.videoNoteTexture);
             return;
         }
         h.videoNote.setVisibility(View.VISIBLE);
-        if (!m.mediaId.equals(h.videoNoteThumb.getTag())) {
-            h.videoNoteThumb.setImageDrawable(null);
-            h.videoNoteThumb.setTag(m.mediaId);
-            MediaRepository.loadVideoFrame(context, chatId, m.mediaId, frame -> {
-                if (frame != null && m.mediaId.equals(h.videoNoteThumb.getTag())) {
-                    h.videoNoteThumb.setImageBitmap(frame);
-                }
-            });
-        }
-        h.videoNote.setOnClickListener(v -> listener.onVideoNoteClick(m));
+        h.videoNote.setOnClickListener(v -> {
+            requested.add(m.mediaId); // playing downloads it; the thumbnail may follow
+            listener.onVideoNoteClick(m);
+        });
         h.videoNote.setOnLongClickListener(v -> {
             listener.onMessageLongPress(m, h.bubble);
             return true;
@@ -507,6 +534,22 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         if (h.videoNote == null || m.mediaId == null || !Message.VIDEO_NOTE.equals(m.kind)) return;
         boolean current = VideoNotePlayer.isCurrent(m.mediaId);
         boolean playing = VideoNotePlayer.isPlaying(m.mediaId);
+        Context context = h.itemView.getContext();
+        // The thumbnail is the first frame of the video, so it costs the whole download.
+        boolean tapToDownload = !current && needsTap(context, m.mediaId, autoVideoNotes);
+        h.videoNotePlay.setImageResource(tapToDownload ? R.drawable.ic_download : R.drawable.ic_play);
+        if (tapToDownload) {
+            h.videoNoteThumb.setImageDrawable(null);
+            h.videoNoteThumb.setTag(null);
+        } else if (!m.mediaId.equals(h.videoNoteThumb.getTag())) {
+            h.videoNoteThumb.setImageDrawable(null);
+            h.videoNoteThumb.setTag(m.mediaId);
+            MediaRepository.loadVideoFrame(context, chatId, m.mediaId, frame -> {
+                if (frame != null && m.mediaId.equals(h.videoNoteThumb.getTag())) {
+                    h.videoNoteThumb.setImageBitmap(frame);
+                }
+            });
+        }
         h.videoNoteTexture.setVisibility(current ? View.VISIBLE : View.GONE);
         sizeVideoNote(h, m.mediaId, current);
         if (current) {
@@ -587,7 +630,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         String status = m.callStatus == null ? CallManager.LOG_MISSED : m.callStatus;
         boolean answered = CallManager.LOG_ANSWERED.equals(status);
         boolean declined = CallManager.LOG_DECLINED.equals(status);
-        boolean missedByMe = !outgoing && !answered && !declined;
+        boolean missedByMe = CallManager.missedByMe(outgoing, status);
 
         h.callTitle.setText(missedByMe
                 ? (m.video ? R.string.call_log_missed_video : R.string.call_log_missed_voice)
@@ -670,6 +713,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         final TextView replyName;
         final TextView replyText;
         final ImageView image;
+        final ImageView imageDownload;
         final View voiceRow;
         final ImageButton voicePlay;
         final SeekBar voiceSeek;
@@ -710,6 +754,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
             replyName = v.findViewById(R.id.reply_name);
             replyText = v.findViewById(R.id.reply_text);
             image = v.findViewById(R.id.image);
+            imageDownload = v.findViewById(R.id.image_download);
             voiceRow = v.findViewById(R.id.voice_row);
             voicePlay = v.findViewById(R.id.voice_play);
             voiceSeek = v.findViewById(R.id.voice_seek);

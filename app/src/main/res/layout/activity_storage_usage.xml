@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Storage usage, like Telegram's: total, a bar split by category, per-category clearing,
+     and the automatic limits (keep media, maximum cache size). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/tf_background"
+    android:orientation="vertical"
+    tools:context=".StorageUsageActivity">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/tf_toolbar"
+        android:theme="@style/ThemeOverlay.Talkflow.Toolbar"
+        app:liftOnScroll="false">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            style="@style/Widget.Talkflow.Toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:title="@string/storage_usage" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/total"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="@string/storage_calculating"
+                android:textColor="@color/tf_text_primary"
+                android:textSize="28sp"
+                tools:text="148.3 MB" />
+
+            <TextView
+                android:id="@+id/total_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:paddingHorizontal="32dp"
+                android:textColor="@color/tf_text_secondary"
+                android:textSize="14sp"
+                tools:text="Talkflow uses 0.3% of your device storage." />
+
+            <com.example.talkflow.StorageBarView
+                android:id="@+id/bar"
+                android:layout_width="match_parent"
+                android:layout_height="12dp"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="20dp"
+                android:layout_marginBottom="8dp" />
+
+            <LinearLayout
+                android:id="@+id/categories"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/clear"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="16dp"
+                android:enabled="false"
+                android:text="@string/storage_clear_button_empty"
+                app:cornerRadius="12dp" />
+
+            <View style="@style/Talkflow.SectionGap" />
+
+            <TextView
+                style="@style/Talkflow.SectionHeader"
+                android:text="@string/storage_section_auto" />
+
+            <LinearLayout
+                android:id="@+id/row_keep_media"
+                style="@style/Talkflow.ValueRow">
+
+                <ImageView
+                    style="@style/Talkflow.ValueRowIcon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_schedule" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Talkflow.ValueRowTitle"
+                        android:text="@string/storage_keep_media" />
+
+                    <TextView
+                        android:id="@+id/keep_media_value"
+                        style="@style/Talkflow.ValueRowValue"
+                        tools:text="Forever" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_max_size"
+                style="@style/Talkflow.ValueRow">
+
+                <ImageView
+                    style="@style/Talkflow.ValueRowIcon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_storage" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Talkflow.ValueRowTitle"
+                        android:text="@string/storage_max_size" />
+
+                    <TextView
+                        android:id="@+id/max_size_value"
+                        style="@style/Talkflow.ValueRowValue"
+                        tools:text="1 GB" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/Talkflow.SettingsHint"
+                android:text="@string/storage_limits_hint" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

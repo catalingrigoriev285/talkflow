@@ -24,6 +24,7 @@ public class TalkflowApp extends Application {
         Presence.start();
         MessageNotifier.startWatching(this);
         MessageCheckWorker.schedule(this);
+        StorageCache.trimInBackground(this); // "Keep media" and "Maximum cache size"
         ProcessLifecycleOwner.get().getLifecycle().addObserver(new DefaultLifecycleObserver() {
             @Override
             public void onStart(@NonNull LifecycleOwner owner) {

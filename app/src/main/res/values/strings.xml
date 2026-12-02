@@ -1,7 +1,6 @@
 <resources>
     <string name="app_name">Talkflow</string>
     <string name="app_tagline">Secured Communication</string>
-    <string name="coming_soon">Coming soon</string>
 
     <!-- Login -->
     <string name="login_subtitle">Welcome back! Sign in to continue.</string>
@@ -51,13 +50,11 @@
     <string name="open_menu">Open menu</string>
     <string name="action_search">Search</string>
     <string name="new_message">New message</string>
-    <string name="nav_new_group">New Group</string>
     <string name="nav_contacts">Contacts</string>
     <string name="nav_calls">Calls</string>
     <string name="nav_saved">Saved Messages</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_invite">Invite Friends</string>
-    <string name="nav_faq">Talkflow Features</string>
     <string name="toggle_night_mode">Toggle night mode</string>
     <string name="no_chats">No chats yet.\nTap the pencil to start a conversation.</string>
     <string name="search_hint">Search…</string>
@@ -179,7 +176,6 @@
     <string name="settings_title">Settings</string>
     <string name="section_account">Account</string>
     <string name="section_settings">Settings</string>
-    <string name="section_help">Help</string>
     <string name="label_phone">Tap to change phone number</string>
     <string name="label_email">Email</string>
     <string name="label_bio">Bio</string>
@@ -188,11 +184,7 @@
     <string name="settings_privacy">Privacy and Security</string>
     <string name="settings_data">Data and Storage</string>
     <string name="settings_chat">Chat Settings</string>
-    <string name="settings_devices">Devices</string>
     <string name="settings_language">Language</string>
-    <string name="help_ask">Ask a Question</string>
-    <string name="help_faq">Talkflow FAQ</string>
-    <string name="help_privacy_policy">Privacy Policy</string>
     <string name="log_out">Log Out</string>
     <string name="log_out_confirm">Are you sure you want to log out?</string>
     <string name="cancel">Cancel</string>
@@ -308,4 +300,53 @@
     <string name="reaction_with">React with %1$s</string>
     <string name="notification_reaction">Reacted %1$s to: %2$s</string>
     <string name="notification_reaction_no_preview">Reacted %1$s to your message</string>
+
+    <!-- Calls page -->
+    <string name="calls_all">All</string>
+    <string name="calls_missed">Missed</string>
+    <string name="calls_empty">No calls yet</string>
+    <string name="calls_empty_missed">No missed calls</string>
+    <string name="calls_yesterday_at">Yesterday, %1$s</string>
+    <string name="calls_grouped" translatable="false">%1$s (%2$d)</string>
+    <string name="calls_with_duration" translatable="false">%1$s (%2$s)</string>
+    <plurals name="calls_delete">
+        <item quantity="one">Delete this call from the call log?</item>
+        <item quantity="other">Delete these %d calls from the call log?</item>
+    </plurals>
+
+    <!-- Data and Storage -->
+    <string name="download">Download</string>
+    <string name="storage_section_disk">Disk usage</string>
+    <string name="storage_usage">Storage usage</string>
+    <string name="storage_calculating">Calculating…</string>
+    <string name="storage_database">Local database</string>
+    <string name="storage_db_clear_title">Clear local database?</string>
+    <string name="storage_db_clear_message">Talkflow keeps your messages on this device so chats open instantly and work offline. Clearing frees %1$s. Messages download again and the app restarts.</string>
+    <string name="storage_db_clear">Clear and restart</string>
+    <string name="storage_db_pending">Some messages are still sending. Connect to the internet and try again.</string>
+    <string name="auto_download_mobile">Automatic download on mobile data</string>
+    <string name="auto_download_wifi">Automatic download on Wi-Fi</string>
+    <string name="auto_download_hint">Voice messages and files download when you open them. Media that doesn\'t download automatically shows a download button.</string>
+    <string name="storage_total_hint">Talkflow uses %1$s of your device storage.</string>
+    <string name="storage_cat_photos">Photos</string>
+    <string name="storage_cat_video_notes">Video messages</string>
+    <string name="storage_cat_voice">Voice messages</string>
+    <string name="storage_cat_files">Files</string>
+    <string name="storage_cat_avatars">Profile photos</string>
+    <string name="storage_cat_other">Other</string>
+    <string name="storage_clear_button">Clear cache (%1$s)</string>
+    <string name="storage_clear_button_empty">Clear cache</string>
+    <string name="storage_clear_title">Clear cache?</string>
+    <string name="storage_clear_message">%1$s will be removed from this device. Your media stays in the cloud and downloads again when you open it.</string>
+    <string name="storage_clear">Clear</string>
+    <string name="storage_cleared">Cache cleared</string>
+    <string name="storage_section_auto">Automatic cleanup</string>
+    <string name="storage_keep_media">Keep media</string>
+    <string name="storage_max_size">Maximum cache size</string>
+    <string name="storage_keep_3_days">3 days</string>
+    <string name="storage_keep_week">1 week</string>
+    <string name="storage_keep_month">1 month</string>
+    <string name="storage_keep_forever">Forever</string>
+    <string name="storage_no_limit">No limit</string>
+    <string name="storage_limits_hint">Photos, videos, voice messages and files you haven\'t opened for longer than this are removed from the device, oldest first when the cache is full. They stay in the cloud and download again when you need them.</string>
 </resources>

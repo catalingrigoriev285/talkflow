@@ -84,6 +84,12 @@ final class CallManager {
     static final String LOG_DECLINED = "declined";
     static final String LOG_BUSY = "busy";
 
+    /** A call entry I didn't place and didn't answer or decline (shown red, "Missed …"). */
+    static boolean missedByMe(boolean outgoing, @Nullable String callStatus) {
+        String status = callStatus == null ? LOG_MISSED : callStatus;
+        return !outgoing && !LOG_ANSWERED.equals(status) && !LOG_DECLINED.equals(status);
+    }
+
     /** The caller gives up after this long without an answer. */
     private static final long RING_TIMEOUT_MS = 45_000;
     /** Ring markers older than this are leftovers (e.g. the caller's app died) and are ignored. */

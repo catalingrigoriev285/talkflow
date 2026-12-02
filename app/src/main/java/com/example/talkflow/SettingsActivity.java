@@ -46,11 +46,6 @@ public class SettingsActivity extends BaseActivity {
     private static final String KEY_NIGHT_MODE = "night_mode";
     private static final String KEY_LANGUAGE = "language";
 
-    /** Rows that only show a placeholder for now. */
-    private static final int[] PLACEHOLDER_ROWS = {
-            R.id.row_data, R.id.row_devices,
-            R.id.row_ask_question, R.id.row_faq, R.id.row_privacy_policy
-    };
     private static final int MAX_NAME = 64;
     private static final int MAX_BIO = 140;
 
@@ -82,9 +77,6 @@ public class SettingsActivity extends BaseActivity {
         toolbar.setNavigationOnClickListener(v -> finish());
         showProfile(null);
 
-        for (int id : PLACEHOLDER_ROWS) {
-            findViewById(id).setOnClickListener(v -> showComingSoon());
-        }
         findViewById(R.id.profile_header).setOnClickListener(v -> editField(R.string.edit_name, name,
                 MAX_NAME, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS
                         | InputType.TYPE_TEXT_VARIATION_PERSON_NAME, false, this::saveName));
@@ -99,6 +91,8 @@ public class SettingsActivity extends BaseActivity {
                 Toast.makeText(this, R.string.email_read_only, Toast.LENGTH_SHORT).show());
         findViewById(R.id.change_photo_fab).setOnClickListener(v -> choosePhoto());
 
+        findViewById(R.id.row_data).setOnClickListener(v ->
+                startActivity(new Intent(this, DataStorageActivity.class)));
         findViewById(R.id.row_chat_settings).setOnClickListener(v ->
                 startActivity(new Intent(this, ChatSettingsActivity.class)));
         ((TextView) findViewById(R.id.language_value)).setText(languageName(language(this)));

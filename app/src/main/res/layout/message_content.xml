@@ -55,15 +55,33 @@
         </LinearLayout>
     </LinearLayout>
 
-    <com.google.android.material.imageview.ShapeableImageView
-        android:id="@+id/image"
-        android:layout_width="240dp"
-        android:layout_height="240dp"
-        android:background="@color/tf_section_gap"
-        android:contentDescription="@string/photo"
-        android:scaleType="centerCrop"
-        android:visibility="gone"
-        app:shapeAppearanceOverlay="@style/ShapeAppearance.Talkflow.MessageImage" />
+    <!-- The photo, with a download button over it while it isn't downloaded automatically. -->
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/image"
+            android:layout_width="240dp"
+            android:layout_height="240dp"
+            android:background="@color/tf_section_gap"
+            android:contentDescription="@string/photo"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Talkflow.MessageImage" />
+
+        <ImageView
+            android:id="@+id/image_download"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_video_note_button"
+            android:contentDescription="@string/download"
+            android:padding="12dp"
+            android:src="@drawable/ic_download"
+            android:visibility="gone"
+            app:tint="@color/white" />
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/voice_row"

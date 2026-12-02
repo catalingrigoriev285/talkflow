@@ -45,4 +45,12 @@
     <!-- Reactions: chips under messages and the long-press bar. -->
     <color name="tf_reaction_chip">#263390EC</color>
     <color name="tf_reaction_chip_text">#1F6FBF</color>
+
+    <!-- Storage usage categories (same in both themes). -->
+    <color name="tf_storage_photos">#3390EC</color>
+    <color name="tf_storage_video_notes">#8C6DE8</color>
+    <color name="tf_storage_voice">#F2A33A</color>
+    <color name="tf_storage_files">#3DBA72</color>
+    <color name="tf_storage_avatars">#EE6C8D</color>
+    <color name="tf_storage_other">#9AA6B2</color>
 </resources>

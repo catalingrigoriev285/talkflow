@@ -227,10 +227,10 @@ public class ChatListActivity extends BaseActivity {
                 startActivity(new Intent(this, ContactsActivity.class));
             } else if (id == R.id.nav_saved) {
                 openSavedMessages();
+            } else if (id == R.id.nav_calls) {
+                startActivity(new Intent(this, CallsActivity.class));
             } else if (id == R.id.nav_invite) {
                 inviteFriends();
-            } else {
-                showComingSoon();
             }
             return false;
         });

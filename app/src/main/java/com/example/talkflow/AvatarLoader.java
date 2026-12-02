@@ -196,10 +196,23 @@ final class AvatarLoader {
         return MEMORY.get(uid) != null;
     }
 
-    private static File cacheFile(Context context, String uid) {
+    /**
+     * Forgets the photos kept in memory after the disk cache was cleared, so they load again
+     * (FRESH has to go too: a fresh uid missing from MEMORY would mean "no photo").
+     */
+    static void clearMemory() {
+        MEMORY.evictAll();
+        FRESH.clear();
+    }
+
+    static File cacheDir(Context context) {
         File dir = new File(context.getCacheDir(), "avatars");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
-        return new File(dir, uid);
+        return dir;
+    }
+
+    private static File cacheFile(Context context, String uid) {
+        return new File(cacheDir(context), uid);
     }
 }

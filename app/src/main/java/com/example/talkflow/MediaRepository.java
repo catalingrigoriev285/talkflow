@@ -43,6 +43,13 @@ import java.util.concurrent.TimeUnit;
 final class MediaRepository {
 
     static final String MEDIA = "media";
+    /** What a cached file is (the message type that owns it), for Data and Storage. */
+    static final String KIND_PHOTO = "image";
+    static final String KIND_VOICE = "voice";
+    static final String KIND_FILE = "file";
+    static final String KIND_VIDEO_NOTE = "video_note";
+    /** mediaId → kind of every file in the media cache. */
+    static final String KINDS_PREFS = "media_kinds";
     /** Firestore documents are limited to 1 MiB; leave room for the other fields. */
     static final int MAX_BYTES = 900_000;
     static final int AVATAR_MAX_BYTES = 150_000;
@@ -186,20 +193,46 @@ final class MediaRepository {
 
     // ---- Cache and download ---------------------------------------------------------------
 
-    static File cacheFile(Context context, String mediaId) {
+    static File cacheDir(Context context) {
         File dir = new File(context.getCacheDir(), "media");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
-        return new File(dir, mediaId);
+        return dir;
+    }
+
+    static File cacheFile(Context context, String mediaId) {
+        return new File(cacheDir(context), mediaId);
+    }
+
+    /** Whether the media is on disk already (so showing it costs no download). */
+    static boolean isCached(Context context, String mediaId) {
+        return cacheFile(context, mediaId).exists();
     }
 
     /** Stores bytes we just sent, so our own media shows instantly, even offline. */
-    static void putInCache(Context context, String mediaId, byte[] bytes) {
-        IO.execute(() -> writeFile(cacheFile(context, mediaId), bytes));
+    static void putInCache(Context context, String mediaId, String kind, byte[] bytes) {
+        Context app = context.getApplicationContext();
+        IO.execute(() -> {
+            writeFile(cacheFile(app, mediaId), bytes);
+            noteKind(app, mediaId, kind);
+        });
     }
 
-    /** Media bytes from the disk cache or, once, from Firestore. Calls back on the main thread. */
-    static void load(Context context, String chatId, String mediaId, Callback<byte[]> callback) {
+    private static void noteKind(Context context, String mediaId, String kind) {
+        android.content.SharedPreferences prefs = context.getSharedPreferences(KINDS_PREFS, Context.MODE_PRIVATE);
+        if (!kind.equals(prefs.getString(mediaId, null))) prefs.edit().putString(mediaId, kind).apply();
+    }
+
+    /** Drops the decoded images kept in memory (after the disk cache was cleared). */
+    static void clearMemory() {
+        BITMAPS.evictAll();
+    }
+
+    /**
+     * Media bytes from the disk cache or, once, from Firestore. Calls back on the main thread.
+     * {@code kind} (a KIND_ constant) files it under the right category in Data and Storage.
+     */
+    static void load(Context context, String chatId, String mediaId, String kind, Callback<byte[]> callback) {
         Context app = context.getApplicationContext();
         synchronized (IN_FLIGHT) {
             List<Callback<byte[]>> waiting = IN_FLIGHT.get(mediaId);
@@ -217,6 +250,9 @@ final class MediaRepository {
             try {
                 if (file.exists()) {
                     bytes = readFile(file);
+                    // "Keep media" counts from the last time it was used, like Telegram.
+                    //noinspection ResultOfMethodCallIgnored
+                    file.setLastModified(System.currentTimeMillis());
                 } else {
                     com.google.firebase.firestore.CollectionReference media = FirebaseFirestore.getInstance()
                             .collection(BaseActivity.CHATS).document(chatId).collection(MEDIA);
@@ -243,6 +279,7 @@ final class MediaRepository {
             } catch (Exception ignored) {
                 bytes = null;
             }
+            if (bytes != null) noteKind(app, mediaId, kind);
             byte[] result = bytes;
             List<Callback<byte[]>> waiting;
             synchronized (IN_FLIGHT) {
@@ -268,7 +305,7 @@ final class MediaRepository {
             return;
         }
         Context app = context.getApplicationContext();
-        load(app, chatId, mediaId, bytes -> {
+        load(app, chatId, mediaId, KIND_VIDEO_NOTE, bytes -> {
             if (bytes == null) {
                 callback.onResult(null);
                 return;
@@ -308,7 +345,7 @@ final class MediaRepository {
             callback.onResult(cached);
             return;
         }
-        load(context, chatId, mediaId, bytes -> {
+        load(context, chatId, mediaId, KIND_PHOTO, bytes -> {
             if (bytes == null) {
                 callback.onResult(null);
                 return;
@@ -357,8 +394,9 @@ final class MediaRepository {
         tmp.renameTo(file);
     }
 
-    /** "1.2 MB", "340 KB". */
+    /** "1.25 GB", "1.2 MB", "340 KB". */
     static String formatSize(long bytes) {
+        if (bytes >= 1_000_000_000) return String.format(java.util.Locale.getDefault(), "%.2f GB", bytes / 1e9);
         if (bytes >= 1_000_000) return String.format(java.util.Locale.getDefault(), "%.1f MB", bytes / 1e6);
         if (bytes >= 1_000) return (bytes / 1_000) + " KB";
         return bytes + " B";

@@ -323,10 +323,6 @@ public abstract class BaseActivity extends AppCompatActivity {
         startActivity(Intent.createChooser(send, getString(R.string.nav_invite)));
     }
 
-    protected void showComingSoon() {
-        Toast.makeText(this, R.string.coming_soon, Toast.LENGTH_SHORT).show();
-    }
-
     /** Saved Messages is a chat with yourself: chat id "uid_uid". */
     static boolean isSavedChat(String chatId, String myUid) {
         return otherMember(chatId, myUid).equals(myUid);

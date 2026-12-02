@@ -61,7 +61,9 @@ final class MessageSender {
             }
             message.put("mediaId", mediaRef.getId());
             if (parts > 1) message.put("mediaParts", parts);
-            MediaRepository.putInCache(context, mediaRef.getId(), media);
+            Object type = fields.get("type");
+            MediaRepository.putInCache(context, mediaRef.getId(),
+                    type == null ? MediaRepository.KIND_FILE : type.toString(), media);
         }
         batch.set(chatRef.collection(BaseActivity.MESSAGES).document(), message);
 

@@ -355,6 +355,9 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         TalkflowMessagingService.cancelChatNotification(this, chatId);
         VoicePlayer.setListener(this);
         VideoNotePlayer.setListener(this);
+        // The network (or the settings) may have changed while away.
+        adapter.setAutoDownload(DataStorageActivity.autoDownload(this, MediaRepository.KIND_PHOTO),
+                DataStorageActivity.autoDownload(this, MediaRepository.KIND_VIDEO_NOTE));
 
         // Live messages: Firestore keeps a streaming connection open and pushes new
         // messages from either side as soon as they are written. Metadata changes tell us
@@ -903,7 +906,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             done.run();
             return;
         }
-        MediaRepository.load(this, chatId, m.mediaId, bytes -> {
+        MediaRepository.load(this, chatId, m.mediaId,
+                m.kind == null ? MediaRepository.KIND_FILE : m.kind, bytes -> {
             if (bytes == null) {
                 Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
                 return;
@@ -1266,7 +1270,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     @Override
     public void onFileClick(Message m) {
         Toast.makeText(this, R.string.opening_file, Toast.LENGTH_SHORT).show();
-        MediaRepository.load(this, chatId, m.mediaId, bytes -> {
+        MediaRepository.load(this, chatId, m.mediaId, MediaRepository.KIND_FILE, bytes -> {
             if (bytes == null) {
                 Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
                 return;
@@ -1296,7 +1300,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
 
     @Override
     public void onVideoNoteClick(Message m) {
-        MediaRepository.load(this, chatId, m.mediaId, bytes -> {
+        MediaRepository.load(this, chatId, m.mediaId, MediaRepository.KIND_VIDEO_NOTE, bytes -> {
             if (bytes == null) {
                 Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
                 return;
@@ -1319,7 +1323,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
 
     @Override
     public void onVoiceClick(Message m) {
-        MediaRepository.load(this, chatId, m.mediaId, bytes -> {
+        MediaRepository.load(this, chatId, m.mediaId, MediaRepository.KIND_VOICE, bytes -> {
             if (bytes == null) {
                 Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
                 return;
