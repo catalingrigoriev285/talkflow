@@ -1,69 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Telegram-style phone entry (see PhoneInput): country, calling code and number. -->
+<!--
+   Telegram-style phone entry (see PhoneInput): one row with the country (flag, its name as the
+   label, tap to choose) inline with the calling code, then the number.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical">
+    android:baselineAligned="false"
+    android:orientation="horizontal">
 
     <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/country_layout"
-        android:layout_width="match_parent"
+        android:id="@+id/code_layout"
+        android:layout_width="152dp"
         android:layout_height="wrap_content"
         android:hint="@string/hint_country"
         app:endIconContentDescription="@string/choose_country"
         app:endIconDrawable="@drawable/ic_arrow_drop_down"
-        app:endIconMode="custom">
+        app:endIconMode="custom"
+        app:prefixText="+">
 
         <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/country_input"
+            android:id="@+id/code_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:cursorVisible="false"
-            android:focusable="false"
-            android:inputType="none"
+            android:imeOptions="actionNext"
+            android:inputType="number"
+            android:maxLength="3"
             android:maxLines="1" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/number_layout"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:baselineAligned="false"
-        android:orientation="horizontal">
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:hint="@string/hint_phone">
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/code_layout"
-            android:layout_width="104dp"
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/number_input"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/hint_country_code"
-            app:prefixText="+">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/code_input"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionNext"
-                android:inputType="number"
-                android:maxLength="3"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/number_layout"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:hint="@string/hint_phone">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/number_input"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionNext"
-                android:inputType="phone"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
-    </LinearLayout>
+            android:imeOptions="actionNext"
+            android:inputType="phone"
+            android:maxLines="1" />
+    </com.google.android.material.textfield.TextInputLayout>
 </LinearLayout>

@@ -38,9 +38,8 @@ final class PhoneInput {
     private static final int MAX_DIGITS = 15;
 
     private final Context context;
-    private final TextInputLayout countryLayout;
+    private final TextInputLayout codeLayout;
     private final TextInputLayout numberLayout;
-    private final TextInputEditText countryInput;
     private final TextInputEditText codeInput;
     private final TextInputEditText numberInput;
 
@@ -55,14 +54,14 @@ final class PhoneInput {
 
     PhoneInput(View root) {
         context = root.getContext();
-        countryLayout = root.findViewById(R.id.country_layout);
+        codeLayout = root.findViewById(R.id.code_layout);
         numberLayout = root.findViewById(R.id.number_layout);
-        countryInput = root.findViewById(R.id.country_input);
         codeInput = root.findViewById(R.id.code_input);
         numberInput = root.findViewById(R.id.number_input);
 
-        countryInput.setOnClickListener(v -> pickCountry());
-        countryLayout.setEndIconOnClickListener(v -> pickCountry());
+        // The flag in front of the code and the arrow after it open the country list.
+        codeLayout.setEndIconOnClickListener(v -> pickCountry());
+        codeLayout.getPrefixTextView().setOnClickListener(v -> pickCountry());
         codeInput.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -127,14 +126,15 @@ final class PhoneInput {
      */
     @Nullable
     String result() {
-        numberLayout.setError(null);
+        showCodeError();
         String digits = digitsOf(text(numberInput));
         if (digits.isEmpty()) {
-            countryLayout.setError(null);
+            numberLayout.setError(null);
             return "";
         }
         if (region == null) {
-            countryLayout.setError(context.getString(R.string.error_country_code));
+            numberLayout.setError(context.getString(digitsOf(text(codeInput)).isEmpty()
+                    ? R.string.choose_country : R.string.error_country_code));
             return null;
         }
         Phonenumber.PhoneNumber number = Phones.parse(digits, region);
@@ -173,7 +173,7 @@ final class PhoneInput {
     }
 
     private void onNumberChanged(Editable s) {
-        numberLayout.setError(null);
+        showCodeError();
         String text = s.toString();
         if (text.indexOf('+') >= 0) {
             // A whole international number (pasted, or typed with its "+") fills in the code.
@@ -270,11 +270,18 @@ final class PhoneInput {
         lastCodeLength = text.length();
     }
 
+    /** The country inline with the code: its name as the label, its flag before the "+". */
     private void showCountry() {
+        codeLayout.setHint(region == null ? context.getString(R.string.hint_country)
+                : Phones.countryName(context, region));
+        codeLayout.setPrefixText(region == null ? "+" : Phones.flag(region) + " +");
+        showCodeError();
+    }
+
+    /** "Invalid country code" under the number while the typed code matches no country. */
+    private void showCodeError() {
         boolean unknownCode = region == null && !digitsOf(text(codeInput)).isEmpty();
-        countryLayout.setError(unknownCode ? context.getString(R.string.error_country_code) : null);
-        countryInput.setText(region == null ? ""
-                : Phones.flag(region) + "  " + Phones.countryName(context, region));
+        numberLayout.setError(unknownCode ? context.getString(R.string.error_country_code) : null);
     }
 
     private void select(String newRegion) {
