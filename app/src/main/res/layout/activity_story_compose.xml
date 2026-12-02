@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- New story: a photo or a recorded video with a caption, or a text on a colour. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/black"
+    tools:context=".stories.StoryComposeActivity">
+
+    <ImageView
+        android:id="@+id/compose_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/photo"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
+    <androidx.camera.view.PreviewView
+        android:id="@+id/compose_camera"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        app:implementationMode="compatible"
+        app:scaleType="fitCenter" />
+
+    <VideoView
+        android:id="@+id/compose_video"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:visibility="gone" />
+
+    <EditText
+        android:id="@+id/compose_text"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/tf_primary"
+        android:gravity="center"
+        android:hint="@string/story_text_hint"
+        android:importantForAutofill="no"
+        android:inputType="textCapSentences|textMultiLine"
+        android:lineSpacingExtra="4dp"
+        android:maxLength="700"
+        android:paddingHorizontal="32dp"
+        android:paddingVertical="96dp"
+        android:textColor="@color/white"
+        android:textColorHint="#99FFFFFF"
+        android:textSize="26sp"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/compose_loading"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="center"
+        android:indeterminateTint="@color/white"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/compose_top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <ImageView
+            android:id="@+id/compose_close"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/story_close"
+            android:padding="12dp"
+            android:src="@drawable/ic_close"
+            app:tint="@color/white" />
+
+        <TextView
+            android:id="@+id/compose_timer"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            tools:text="0:12 / 0:30" />
+
+        <ImageView
+            android:id="@+id/compose_flip"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/story_flip_camera"
+            android:padding="12dp"
+            android:src="@drawable/ic_switch_camera"
+            android:visibility="gone"
+            app:tint="@color/white" />
+
+        <ImageView
+            android:id="@+id/compose_palette"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/story_change_color"
+            android:padding="12dp"
+            android:src="@drawable/ic_palette"
+            android:visibility="gone"
+            app:tint="@color/white" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/compose_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
+
+        <ImageView
+            android:id="@+id/compose_record"
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_story_record"
+            android:contentDescription="@string/story_record"
+            android:visibility="gone" />
+
+        <EditText
+            android:id="@+id/compose_caption"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_story_field"
+            android:hint="@string/add_caption"
+            android:importantForAutofill="no"
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLength="700"
+            android:maxLines="4"
+            android:minHeight="48dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
+            android:textColor="@color/white"
+            android:textColorHint="@color/tf_call_text_secondary"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
+        <!-- Keeps the send button at the end when there is no caption field (text stories). -->
+        <View
+            android:id="@+id/compose_spacer"
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/compose_send"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_send_button"
+            android:contentDescription="@string/story_post"
+            android:padding="13dp"
+            android:src="@drawable/ic_send"
+            android:visibility="gone"
+            app:tint="@color/tf_on_primary" />
+    </LinearLayout>
+</FrameLayout>

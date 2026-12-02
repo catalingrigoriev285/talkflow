@@ -28,10 +28,10 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
  * "more" for any emoji) and the actions card (Reply, Edit, Forward, Copy, Save, Delete) below it, over a
  * dimmed chat. Both are positioned next to the pressed bubble and kept on screen.
  */
-final class MessageActions {
+public final class MessageActions {
 
     /** The quick reactions, in bar order. */
-    static final String[] QUICK = {"👍", "❤️", "🔥", "😂", "😮", "😢", "🙏"};
+    public static final String[] QUICK = {"👍", "❤️", "🔥", "😂", "😮", "😢", "🙏"};
     /** Toggled by double-tapping a message. */
     static final String DOUBLE_TAP = "👍";
 

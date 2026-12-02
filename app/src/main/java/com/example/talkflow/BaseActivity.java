@@ -68,14 +68,20 @@ import java.util.Map;
  *                                streak {count, day, by {uid: day}},
  *                                call {id, callerId, video, startedAt} (while a call rings / runs)
  *                                reaction {by, emoji, messageId, text, at} (latest reaction)
+ *                                stories {uid: until when that member has a story}
  * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
  *                                mediaId, mediaParts, width, height, durationMs, fileName, fileSize,
  *                                mimeType, replyTo {id, senderId, text}, deleted, deletedFor [uid],
- *                                callId, video, callStatus, reactions {uid: emoji}, forwarded, edited
+ *                                callId, video, callStatus, reactions {uid: emoji}, forwarded, edited,
+ *                                story {ownerId, id, text} (a reply or reaction to a story)
  * chats/{chatId}/media/{id}      senderId, data (bytes), createdAt
  * chats/{chatId}/calls/{id}      callerId, calleeId, video, status, offer, answer, ringing,
  *                                cameraOff {uid: bool}, createdAt, answeredAt, endedAt
  * chats/{chatId}/calls/{id}/candidates/{id}  senderId, sdp, sdpMid, sdpMLineIndex, createdAt
+ * stories/{uid}/items/{id}      type (image|video|text), text, bg, mediaId, mediaParts, width, height,
+ *                                durationMs, createdAt, expiresAt
+ * stories/{uid}/media/{id}      senderId, data (bytes), createdAt, parts
+ * stories/{uid}/views/{id}      {viewerUid: time} (who saw the story)
  * </pre>
  */
 public abstract class BaseActivity extends AppCompatActivity {

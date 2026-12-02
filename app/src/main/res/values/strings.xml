@@ -432,4 +432,41 @@
     <string name="nearby_shake_waiting">Shake! Waiting for the other phone…</string>
     <string name="nearby_shake_none">Nobody else shook their phone</string>
     <string name="nearby_shake_matched">Connected with %1$s</string>
+
+    <!-- Stories -->
+    <string name="story_mine">My story</string>
+    <string name="story_add">Add a story</string>
+    <string name="story_of">Story of %1$s</string>
+    <string name="story_new_video">Video</string>
+    <string name="story_new_text">Text</string>
+    <string name="story_photo">📷 Photo</string>
+    <string name="story_video">📹 Video</string>
+    <string name="story_quote">Story</string>
+    <string name="story_close">Close</string>
+    <string name="story_reply_hint">Reply…</string>
+    <string name="story_reply_sent">Reply sent</string>
+    <string name="story_reaction_sent">Reaction sent</string>
+    <string name="story_react_with">React with %1$s</string>
+    <string name="story_unavailable">This story is no longer available</string>
+    <string name="story_load_failed">Couldn\'t load this story. Check your connection.</string>
+    <string name="story_delete_confirm">Delete this story?</string>
+    <string name="story_views_loading" translatable="false">…</string>
+    <string name="story_no_views">No views yet</string>
+    <plurals name="story_views">
+        <item quantity="one">%d view</item>
+        <item quantity="other">%d views</item>
+    </plurals>
+    <string name="story_viewers_title">Seen by</string>
+    <string name="story_text_hint">Type a story</string>
+    <string name="story_change_color">Change the background colour</string>
+    <string name="story_flip_camera">Switch camera</string>
+    <string name="story_record">Record</string>
+    <string name="story_record_hint">Tap to record, up to 30 seconds</string>
+    <string name="story_record_time" translatable="false">%1$s / %2$s</string>
+    <string name="story_camera_permission">Allow the camera and the microphone to record a video story</string>
+    <string name="story_camera_failed">Couldn\'t record the video</string>
+    <string name="story_video_too_short">That was too short. Tap again to stop recording.</string>
+    <string name="story_video_too_large">This video is too large for a story. Try a shorter one.</string>
+    <string name="story_post">Post story</string>
+    <string name="story_posted">Story posted</string>
 </resources>

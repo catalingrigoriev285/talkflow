@@ -8,14 +8,12 @@ import com.example.talkflow.BaseActivity;
 import com.example.talkflow.media.MediaRepository;
 
 import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.Blob;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.WriteBatch;
 
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -46,26 +44,13 @@ public final class MessageSender {
 
         WriteBatch batch = db.batch();
         if (media != null) {
-            // Firestore documents hold at most 1 MiB, so bigger media (video circles) is split.
-            DocumentReference mediaRef = chatRef.collection(MediaRepository.MEDIA).document();
-            int chunk = MediaRepository.MAX_BYTES;
-            int parts = Math.max(1, (media.length + chunk - 1) / chunk);
-            for (int i = 0; i < parts; i++) {
-                byte[] part = parts == 1 ? media
-                        : Arrays.copyOfRange(media, i * chunk, Math.min(media.length, (i + 1) * chunk));
-                Map<String, Object> blob = new HashMap<>();
-                blob.put("senderId", myUid);
-                blob.put("data", Blob.fromBytes(part));
-                blob.put("createdAt", FieldValue.serverTimestamp());
-                if (i == 0 && parts > 1) blob.put("parts", parts);
-                DocumentReference ref = i == 0 ? mediaRef : chatRef.collection(MediaRepository.MEDIA)
-                        .document(MediaRepository.partId(mediaRef.getId(), i));
-                batch.set(ref, blob);
-            }
-            message.put("mediaId", mediaRef.getId());
-            if (parts > 1) message.put("mediaParts", parts);
+            Object[] stored = MediaRepository.writeSplit(batch,
+                    chatRef.collection(MediaRepository.MEDIA), myUid, media);
+            String mediaId = (String) stored[0];
+            message.put("mediaId", mediaId);
+            if ((int) stored[1] > 1) message.put("mediaParts", stored[1]);
             Object type = fields.get("type");
-            MediaRepository.putInCache(context, mediaRef.getId(),
+            MediaRepository.putInCache(context, mediaId,
                     type == null ? MediaRepository.KIND_FILE : type.toString(), media);
         }
         batch.set(chatRef.collection(BaseActivity.MESSAGES).document(), message);

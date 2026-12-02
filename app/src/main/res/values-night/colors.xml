@@ -32,4 +32,7 @@
     <!-- Reactions: chips under messages and the long-press bar. -->
     <color name="tf_reaction_chip">#335EB5F7</color>
     <color name="tf_reaction_chip_text">#9FD3FF</color>
+
+    <!-- Stories: the ring around someone whose stories I have all seen. -->
+    <color name="tf_story_seen">#3B4A54</color>
 </resources>

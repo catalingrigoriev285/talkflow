@@ -87,6 +87,10 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
         String replyId;
         String replySenderId;
         String replyText;
+        /** A reply or reaction to a story: whose, which one and a line that stands for it. */
+        String storyOwnerId;
+        String storyId;
+        String storyText;
         /** Call entries: voice or video, and how the call went ({@link CallManager}'s LOG_* values). */
         boolean video;
         String callStatus;
@@ -114,6 +118,8 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
         void onMessageLongPress(Message message, View anchor);
 
         void onReplyQuoteClick(String messageId);
+
+        void onStoryQuoteClick(Message message);
 
         void onImageClick(Message message);
 
@@ -425,6 +431,13 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
     }
 
     private void bindReply(Holder h, Message m, Context context) {
+        if (m.storyId != null && !m.deleted) {
+            h.replyQuote.setVisibility(View.VISIBLE);
+            h.replyName.setText(R.string.story_quote);
+            h.replyText.setText(m.storyText);
+            h.replyQuote.setOnClickListener(v -> listener.onStoryQuoteClick(m));
+            return;
+        }
         if (m.replyId == null) {
             h.replyQuote.setVisibility(View.GONE);
             return;

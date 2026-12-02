@@ -20,8 +20,12 @@ import com.example.talkflow.chat.MessageSender;
 
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.Blob;
+import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -29,6 +33,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +47,7 @@ import java.util.concurrent.TimeUnit;
  * {@link #MAX_BYTES} per document. Larger media (video circles) is split by
  * {@link MessageSender}: media/{id} holds the first part and {@code parts: n}, and
  * media/{id}_1 … media/{id}_{n-1} the rest. Everything is cached on disk so each one is
- * downloaded once.
+ * downloaded once. Stories keep theirs the same way in stories/{uid}/media.
  */
 public final class MediaRepository {
 
@@ -237,6 +242,16 @@ public final class MediaRepository {
      * {@code kind} (a KIND_ constant) files it under the right category in Data and Storage.
      */
     public static void load(Context context, String chatId, String mediaId, String kind, Callback<byte[]> callback) {
+        load(context, chatMedia(chatId), mediaId, kind, callback);
+    }
+
+    private static CollectionReference chatMedia(String chatId) {
+        return FirebaseFirestore.getInstance().collection(BaseActivity.CHATS).document(chatId).collection(MEDIA);
+    }
+
+    /** The same for media kept in any {@code media} collection (a chat's or someone's stories). */
+    public static void load(Context context, CollectionReference media, String mediaId, String kind,
+                            Callback<byte[]> callback) {
         Context app = context.getApplicationContext();
         synchronized (IN_FLIGHT) {
             List<Callback<byte[]>> waiting = IN_FLIGHT.get(mediaId);
@@ -258,8 +273,6 @@ public final class MediaRepository {
                     //noinspection ResultOfMethodCallIgnored
                     file.setLastModified(System.currentTimeMillis());
                 } else {
-                    com.google.firebase.firestore.CollectionReference media = FirebaseFirestore.getInstance()
-                            .collection(BaseActivity.CHATS).document(chatId).collection(MEDIA);
                     DocumentSnapshot doc = Tasks.await(media.document(mediaId).get(), 60, TimeUnit.SECONDS);
                     Blob blob = doc.getBlob("data");
                     Long parts = doc.getLong("parts");
@@ -295,6 +308,28 @@ public final class MediaRepository {
         });
     }
 
+    /**
+     * Adds the media documents to {@code batch}: one, or several when the bytes don't fit in a
+     * single Firestore document (1 MiB).
+     *
+     * @return {id, number of parts}
+     */
+    public static Object[] writeSplit(WriteBatch batch, CollectionReference media, String uid, byte[] bytes) {
+        DocumentReference first = media.document();
+        int parts = Math.max(1, (bytes.length + MAX_BYTES - 1) / MAX_BYTES);
+        for (int i = 0; i < parts; i++) {
+            byte[] part = parts == 1 ? bytes
+                    : Arrays.copyOfRange(bytes, i * MAX_BYTES, Math.min(bytes.length, (i + 1) * MAX_BYTES));
+            Map<String, Object> blob = new HashMap<>();
+            blob.put("senderId", uid);
+            blob.put("data", Blob.fromBytes(part));
+            blob.put("createdAt", FieldValue.serverTimestamp());
+            if (i == 0 && parts > 1) blob.put("parts", parts);
+            batch.set(i == 0 ? first : media.document(partId(first.getId(), i)), blob);
+        }
+        return new Object[]{first.getId(), parts};
+    }
+
     /** Document id of part {@code index} (1-based after the first) of split media. */
     public static String partId(String mediaId, int index) {
         return mediaId + "_" + index;
@@ -302,6 +337,7 @@ public final class MediaRepository {
 
     /** The first frame of a video circle (from the downloaded file), for its thumbnail. */
     public static void loadVideoFrame(Context context, String chatId, String mediaId, Callback<Bitmap> callback) {
+        CollectionReference media = chatMedia(chatId);
         String key = mediaId + "@frame";
         Bitmap cached = BITMAPS.get(key);
         if (cached != null) {
@@ -309,7 +345,7 @@ public final class MediaRepository {
             return;
         }
         Context app = context.getApplicationContext();
-        load(app, chatId, mediaId, KIND_VIDEO_NOTE, bytes -> {
+        load(app, media, mediaId, KIND_VIDEO_NOTE, bytes -> {
             if (bytes == null) {
                 callback.onResult(null);
                 return;
@@ -343,13 +379,18 @@ public final class MediaRepository {
 
     /** Decoded image, scaled down to about {@code maxSide} pixels, from memory, disk or Firestore. */
     public static void loadBitmap(Context context, String chatId, String mediaId, int maxSide, Callback<Bitmap> callback) {
+        loadBitmap(context, chatMedia(chatId), mediaId, maxSide, callback);
+    }
+
+    public static void loadBitmap(Context context, CollectionReference media, String mediaId, int maxSide,
+                                  Callback<Bitmap> callback) {
         String key = mediaId + "@" + maxSide;
         Bitmap cached = BITMAPS.get(key);
         if (cached != null) {
             callback.onResult(cached);
             return;
         }
-        load(context, chatId, mediaId, KIND_PHOTO, bytes -> {
+        load(context, media, mediaId, KIND_PHOTO, bytes -> {
             if (bytes == null) {
                 callback.onResult(null);
                 return;

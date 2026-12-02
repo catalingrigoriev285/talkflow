@@ -56,7 +56,7 @@ Resources are not grouped: everything stays in the single `app/src/main/res` (pe
 
 - `BaseActivity` is the shared base for all screens except the splash `MainActivity`. It holds collection-name constants, the Firestore schema (documented in its class Javadoc), `requireUser()` (redirects to login if signed out), `ensureProfile()` (repairs/creates `users/{uid}`), edge-to-edge inset handling (`setupEdgeToEdge`), error-message mapping (`authErrorMessage`), and initials-avatar helpers reused by notifications.
 - `BaseActivity` also holds the shared new-chat-by-email dialog (`showNewChatDialog`), `openChat`, `inviteFriends`, `otherMember`, and an `onKeyboardInsets` hook (used for the emoji panel height).
-- Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity` → `ContactInfoActivity`; `ChatActivity`/`ContactInfoActivity` → `CallActivity` (voice/video calls, see "Calls"); `ChatListActivity` → `ContactsActivity` (FAB and drawer), `CallsActivity` (drawer → Calls) and `NearbyActivity` (drawer → Nearby, see "Nearby"); `SettingsActivity` (profile editing) → `NotificationSettingsActivity`, `DataStorageActivity` → `StorageUsageActivity`; `ImageViewerActivity` for full-screen photos. Post-auth transitions use `openClearingTask()` to reset the back stack.
+- Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity` → `ContactInfoActivity`; `ChatListActivity` → `StoryViewerActivity` / `StoryComposeActivity` (see "Stories"); `ChatActivity`/`ContactInfoActivity` → `CallActivity` (voice/video calls, see "Calls"); `ChatListActivity` → `ContactsActivity` (FAB and drawer), `CallsActivity` (drawer → Calls) and `NearbyActivity` (drawer → Nearby, see "Nearby"); `SettingsActivity` (profile editing) → `NotificationSettingsActivity`, `DataStorageActivity` → `StorageUsageActivity`; `ImageViewerActivity` for full-screen photos. Post-auth transitions use `openClearingTask()` to reset the back stack.
 - `TalkflowApp` (Application) applies night mode and starts `Presence`, `MessageNotifier`'s watcher, `MessageCheckWorker` and (if enabled) `MessageSyncService`.
 - `ChatActivity` renders through `MessageAdapter` (view types DATE/IN/OUT; one bubble layout with optional reply quote, image, voice, file, call-entry and text parts from `message_content.xml`). Long-press menu: reply/edit/forward/copy/save/delete; swipe right to reply.
 - Sign-in is email/password or Google: `GoogleSignIn` (Credential Manager `GetSignInWithGoogleOption` → ID token → `signInWithCredential`), on `LoginActivity` only (a first Google sign-in also creates the account). A first Google sign-in has no profile yet; `ensureProfile` in `ChatListActivity` creates it from the Google display name. Logout clears the credential state (`GoogleSignIn.clearState`). R8 keep rule for `androidx.credentials.playservices` is in `keepRules/`.
@@ -84,17 +84,23 @@ chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessag
                                typing {uid: ts}, typingText {uid: text}, delivered {uid: ts}, clearedAt {uid: ts},
                                streak {count, day (yyyyMMdd), by {uid: day}},
                                call {id, callerId, video, startedAt}   (ring marker, only while a call is on),
-                               reaction {by, emoji, messageId, text, at}   (latest reaction, for notifications)
+                               reaction {by, emoji, messageId, text, at}   (latest reaction, for notifications),
+                               stories {uid: Timestamp}   (until when that member has a story, see "Stories")
 chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
                                mediaId, mediaParts, width, height, durationMs, fileName, fileSize, mimeType,
                                replyTo {id, senderId, text}, deleted, deletedFor [uid],
                                callId, video, callStatus (answered|missed|declined|busy),
-                               reactions {uid: emoji}, forwarded, edited
+                               reactions {uid: emoji}, forwarded, edited,
+                               story {ownerId, id, text}   (a reply or reaction to a story)
 chats/{chatId}/media/{id}      senderId, data (bytes ≤ 950 000), createdAt, parts (if split; then {id}_1…{id}_n-1 hold the rest)
 chats/{chatId}/calls/{id}      callerId, calleeId, video, status (ringing|accepted|declined|busy|
                                cancelled|ended), offer, answer (SDP), ringing, cameraOff {uid: bool},
                                createdAt, answeredAt, endedAt
 chats/{chatId}/calls/{id}/candidates/{id}   senderId, sdp, sdpMid, sdpMLineIndex, createdAt
+stories/{uid}/items/{id}       type (image|video|text), text (≤ 700), bg (palette index), mediaId, mediaParts,
+                               width, height, durationMs, createdAt, expiresAt (client: now + 24 h)
+stories/{uid}/media/{id}       same shape as a chat's media
+stories/{uid}/views/{id}       {viewerUid: Timestamp}   (one doc per story item)
 fcmTokens/{uid}                tokens [fcm token, ...]   (only used with the Cloud Function)
 ```
 
@@ -102,7 +108,7 @@ Client code and `firestore.rules` depend on each other; change them together:
 - **Chat id = the two uids sorted and joined with `_`** (`BaseActivity.chatIdFor`/`membersFor`). Rules derive membership by splitting the id and require `members` to be in that sorted order.
 - **Privacy and search** (`Profiles`): `users` can only be read one doc at a time (`list` is denied), so nobody can dump or query profiles. Email and phone appear in `users/{uid}` only while shown (`Profiles.apply` adds/removes them; email is hidden by default). People are found by exact key only: `usernames/{lowercase}` or `lookups/e:<email>` / `lookups/p:<digits>` (`Profiles.find`). The rules allow an email lookup only for your own auth email; phone numbers aren't verified, so the first account to claim a number owns its lookup. A `username` on the profile must match a claim (`getAfter`, checked only when it changes); `Profiles.setUsername` claims, frees and updates in one batch. `Profiles.migrate` (from `ensureProfile`) moves pre-privacy accounts over once per device. Profile writes no longer carry the email.
 - Messages: text 0–4096 chars (must be non-empty for `type == text`; media types need `mediaId`, `call` entries need `callId`), `createdAt` must be `serverTimestamp()`. The only allowed updates are "delete for everyone" (sender sets `deleted: true` and blanks the content, reactions included), "edit" (the sender changes `text` of their own, not deleted, `type == text` message and sets `edited: true`), "delete for me" (a member adds their own uid to `deletedFor`) and "react" (a member sets or removes only their own `reactions.{uid}`, one emoji each). A new message may carry `forwarded: true`.
-- Media bytes live in `chats/{id}/media/{mediaId}` (Firestore docs are capped at 1 MiB; each doc holds ≤900 KB, images are re-encoded to ≤1280px JPEG, voice is AAC 24 kbps capped at 3 min). `MessageSender` splits bigger media (video circles, ≤3 MB) into `{id}`, `{id}_1`… with `parts`/`mediaParts`, and `MediaRepository.load` reassembles it. Every profile write must include the email, including presence heartbeats and avatar `photoVersion` bumps.
+- Media bytes live in `chats/{id}/media/{mediaId}` (Firestore docs are capped at 1 MiB; each doc holds ≤900 KB, images are re-encoded to ≤1280px JPEG, voice is AAC 24 kbps capped at 3 min). `MediaRepository.writeSplit` (used by `MessageSender` and `Stories.post`) splits bigger media (video circles, ≤3 MB) into `{id}`, `{id}_1`… with `parts`/`mediaParts`, and `MediaRepository.load` reassembles it (it takes a chat id or any `media` collection). Every profile write must include the email, including presence heartbeats and avatar `photoVersion` bumps.
 - Sending (`ChatActivity.sendMessage`) is one `WriteBatch`: create the message + merge the chat doc (preview fields, `unread.{otherUid}` incremented). The chat doc is created lazily on first message. The open chat resets the reader's own `unread` counter; "read by other" ticks come from the other member's counter being 0.
 
 ### Notifications (no server push on Spark)
@@ -151,6 +157,18 @@ Voice and video calls are peer-to-peer WebRTC (`io.getstream:stream-webrtc-andro
 ### Reactions
 
 Long-press opens `MessageActions` (a dimmed dialog: quick-reaction bar above the bubble, "+" for the full emoji picker, and the Reply/Copy/Save/Delete card below; both flip or stack to stay on screen). Double-tapping a bubble toggles 👍. `ChatActivity.react` toggles my one reaction and, on someone else's message, writes `chats/{id}.reaction`, which `MessageNotifier` turns into "X: Reacted 👍 to: …" (fresh within 30 min, once per reaction; not unread). `MessageAdapter.bindReactions` shows chips at the end of the bubble, with end padding so the overlaid time sits on the same line.
+
+### Stories
+
+24-hour stories (`stories/` package): a photo with a caption, a video recorded in the app (≤30 s, `VideoNoteRecorder`, so ≤3 MB; no gallery videos, there is no transcoder) or a text on a colour from `Stories.PALETTE`. They are visible to **everyone I have a chat document with** (rules: `canSeeStories` → `exists(chats/pairId)`), so anyone who starts a chat with me can see them; each read also bills that `exists()`.
+
+- `Stories` (static) is the data layer: `post` (media + item in one batch), `delete`, `deleteExpired`, `syncMarkers`, `markViewed`, `viewers`. Story media is cached like chat media as `KIND_PHOTO` / `KIND_VIDEO_NOTE`, so Data and Storage counts and trims it.
+- **Rings cost no reads**: each chat carries `stories.{uid}` = `expiresAt` of that member's newest story, and `ChatListActivity` (which already listens to my chats) builds the row from it (`STORIES` header in `ChatAdapter`, hidden while searching / in the archive; archived chats are left out).
+- **No server, so the owner's phone keeps order** from `ChatListActivity.listenToMyStories`: it deletes my expired items (with media and views) and `syncStoryMarkers` rewrites the markers that differ from my newest `expiresAt`. That one step covers posting, deleting, expiry and chats created later. It only runs once both snapshots came from the server (a stale cache would remove and re-add markers). Expired items stay readable until then; clients hide them.
+- "Seen" is device-only: SharedPreferences `talkflow_stories` holds, per owner, the `expiresAt` up to which I have seen (`Stories.seenUntil`); a ring is blue while the marker is later. The first view of an item also writes `views/{id}.{me}`. Cleared on sign-out.
+- `StoryViewerActivity` (always dark; `VideoView` for videos): tap right/left, hold to pause, swipe down to close; goes on to the next person in the row. Replies and quick reactions (`MessageActions.QUICK`) are normal text messages sent with `MessageSender` that carry `story {ownerId, id, text}`; `MessageAdapter.bindReply` shows it in the reply quote and tapping it reopens the story (`ChatActivity.onStoryQuoteClick`). They don't call `ChatStats.noteSent` (the viewer has no chat snapshot). My own story shows the viewers (names from the cached chats query) and delete.
+- `StoryComposeActivity` (`showNewSheet`: Gallery / Camera / Video / Text) doesn't survive a process restart; it just closes.
+- There are no notifications for new stories.
 
 ### Video circles
 

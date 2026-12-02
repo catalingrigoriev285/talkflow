@@ -103,6 +103,61 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
+    // Stories: photos, short videos and texts that the people I chat with can see for a day.
+    // "People I chat with" = a chat document for the two of us exists. The id is built like
+    // BaseActivity.chatIdFor (uids are ASCII, so the order is the same here and in Java).
+    function pairId(uid) {
+      return request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid;
+    }
+    function canSeeStories(uid) {
+      return signedIn() && (request.auth.uid == uid
+        || exists(/databases/$(database)/documents/chats/$(pairId(uid))));
+    }
+
+    match /stories/{uid} {
+      match /items/{itemId} {
+        function validStory(d) {
+          let type = d.get('type', '');
+          let text = d.get('text', '');
+          return d.keys().hasOnly(['type', 'text', 'bg', 'mediaId', 'mediaParts', 'width', 'height',
+                                   'durationMs', 'createdAt', 'expiresAt'])
+            && text is string && text.size() <= 700
+            && ((type == 'text' && text.size() > 0)
+                || (type in ['image', 'video'] && d.mediaId is string))
+            && d.createdAt == request.time
+            // Nothing expires on the server: the owner's app deletes it, the others hide it.
+            && d.expiresAt is timestamp
+            && d.expiresAt > request.time
+            && d.expiresAt <= request.time + duration.value(25, 'h');
+        }
+        allow read: if canSeeStories(uid);
+        allow create: if signedIn() && request.auth.uid == uid && validStory(request.resource.data);
+        allow delete: if signedIn() && request.auth.uid == uid;
+        allow update: if false;
+      }
+
+      // The bytes, stored and split like a chat's media.
+      match /media/{mediaId} {
+        allow read: if canSeeStories(uid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.senderId == uid
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 950000;
+        allow delete: if signedIn() && request.auth.uid == uid;
+        allow update: if false;
+      }
+
+      // Who saw a story: one document per story, {viewerUid: time}. A viewer may only add
+      // their own entry; only the owner reads the list.
+      match /views/{itemId} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create: if canSeeStories(uid) && request.auth.uid != uid
+          && request.resource.data.keys().hasOnly([request.auth.uid]);
+        allow update: if canSeeStories(uid) && request.auth.uid != uid
+          && changedOnly([request.auth.uid]);
+      }
+    }
+
     match /chats/{chatId} {
       // Reading a single chat (even one not created yet) only needs membership by id;
       // listing chats requires the query to filter on members.
@@ -114,7 +169,7 @@ service cloud.firestore {
         && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1];
       // Members may change previews, counters, names, typing, typingText (the live typing
       // preview), delivered, clearedAt, streak, the ring marker of a call in progress (call)
-      // and the latest reaction (reaction).
+      // the latest reaction (reaction) and until when each of them has a story (stories).
       allow update: if isChatMember(chatId)
         && request.resource.data.members == resource.data.members;
       allow delete: if false;
@@ -132,6 +187,16 @@ service cloud.firestore {
                  .data.senderId == d.replyTo.senderId);
         }
 
+        // A reply or reaction to a story quotes it; the text is a preview built by the client.
+        function validStoryRef(d) {
+          return !('story' in d) || (
+            d.story is map
+            && d.story.keys().hasOnly(['ownerId', 'id', 'text'])
+            && d.story.ownerId is string && d.story.ownerId.size() <= 128
+            && d.story.id is string && d.story.id.size() <= 128
+            && d.story.get('text', '') is string && d.story.get('text', '').size() <= 700);
+        }
+
         function validNew(d) {
           let type = d.get('type', 'text');
           let text = d.get('text', '');
@@ -139,8 +204,9 @@ service cloud.firestore {
           return d.keys().hasOnly(['senderId', 'createdAt', 'type', 'text', 'mediaId', 'mediaParts',
                                    'width', 'height', 'durationMs', 'fileName', 'fileSize',
                                    'mimeType', 'replyTo', 'callId', 'video', 'callStatus',
-                                   'forwarded'])
+                                   'forwarded', 'story'])
             && d.get('forwarded', true) == true
+            && validStoryRef(d)
             && d.get('fileName', '') is string && d.get('fileName', '').size() <= 512
             && d.get('mimeType', '') is string && d.get('mimeType', '').size() <= 256
             && d.get('callStatus', '') is string && d.get('callStatus', '').size() <= 16
@@ -172,7 +238,7 @@ service cloud.firestore {
             && changedOnly(['deleted', 'text', 'mediaId', 'replyTo', 'width', 'height',
                             'durationMs', 'fileName', 'fileSize', 'mimeType',
                             'callId', 'video', 'callStatus', 'mediaParts', 'reactions',
-                            'edited', 'forwarded']))
+                            'edited', 'forwarded', 'story']))
           ||
           // Edit: the sender changes the text of their own text message, unless it was deleted.
           (resource.data.senderId == request.auth.uid

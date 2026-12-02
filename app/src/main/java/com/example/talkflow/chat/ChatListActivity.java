@@ -35,6 +35,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
@@ -48,6 +49,9 @@ import com.example.talkflow.profile.Profiles;
 import com.example.talkflow.settings.NotificationSettingsActivity;
 import com.example.talkflow.settings.PrivacySettingsActivity;
 import com.example.talkflow.settings.SettingsActivity;
+import com.example.talkflow.stories.Stories;
+import com.example.talkflow.stories.StoryComposeActivity;
+import com.example.talkflow.stories.StoryViewerActivity;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -55,10 +59,14 @@ import com.google.android.material.navigation.NavigationView;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.MetadataChanges;
+import com.google.firebase.firestore.Source;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -99,6 +107,13 @@ public class ChatListActivity extends BaseActivity {
     private final Runnable flagsChanged = this::sortAndFilter;
     private ListenerRegistration chatsListener;
     private ListenerRegistration profileListener;
+    private ListenerRegistration storiesListener;
+    /** The people in the stories row (after "My story"), in the order shown. */
+    private final List<Ring> rings = new ArrayList<>();
+    private List<Stories.Item> myStories = new ArrayList<>();
+    /** My stories and my chats both came from the server, so their markers can be compared. */
+    private boolean myStoriesSynced;
+    private boolean chatsSynced;
     private final ActivityResultLauncher<String> notificationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> { });
 
@@ -138,7 +153,21 @@ public class ChatListActivity extends BaseActivity {
             public void onArchivedClick() {
                 setArchivedMode(true);
             }
-        });
+
+            @Override
+            public void onMyStoryClick() {
+                if (Stories.until(myStories) == 0) {
+                    StoryComposeActivity.showNewSheet(ChatListActivity.this, null, null);
+                } else {
+                    openStories(-1);
+                }
+            }
+
+            @Override
+            public void onStoryClick(int position) {
+                openStories(position);
+            }
+        }, rings);
         leaveArchived = new OnBackPressedCallback(false) {
             @Override
             public void handleOnBackPressed() {
@@ -148,6 +177,10 @@ public class ChatListActivity extends BaseActivity {
         getOnBackPressedDispatcher().addCallback(this, leaveArchived);
         RecyclerView list = findViewById(R.id.chat_list);
         list.setAdapter(adapter);
+        SwipeRefreshLayout refresh = findViewById(R.id.chat_refresh);
+        refresh.setColorSchemeResources(R.color.tf_primary);
+        refresh.setProgressBackgroundColorSchemeResource(R.color.tf_toolbar);
+        refresh.setOnRefreshListener(() -> refresh(refresh));
 
         findViewById(R.id.new_message_fab).setOnClickListener(v ->
                 startActivity(new Intent(this, ContactsActivity.class)));
@@ -196,6 +229,7 @@ public class ChatListActivity extends BaseActivity {
         ChatFlags.addObserver(flagsChanged);
         listenToChats();
         listenToProfile();
+        listenToMyStories();
         handler.postDelayed(typingRefresh, 3_000);
     }
 
@@ -206,6 +240,9 @@ public class ChatListActivity extends BaseActivity {
         ChatFlags.removeObserver(flagsChanged);
         if (chatsListener != null) chatsListener.remove();
         if (profileListener != null) profileListener.remove();
+        if (storiesListener != null) storiesListener.remove();
+        myStoriesSynced = false;
+        chatsSynced = false;
         super.onStop();
     }
 
@@ -217,7 +254,9 @@ public class ChatListActivity extends BaseActivity {
         String uid = user.getUid();
         chatsListener = db.collection(CHATS)
                 .whereArrayContains("members", uid)
-                .addSnapshotListener((snapshot, e) -> {
+                // With metadata changes: "now confirmed by the server" arrives even when
+                // nothing else changed, which the story markers wait for.
+                .addSnapshotListener(MetadataChanges.INCLUDE, (snapshot, e) -> {
                     if (e != null) {
                         Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show();
                         return;
@@ -233,8 +272,80 @@ public class ChatListActivity extends BaseActivity {
                         }
                         allChats.add(chat);
                     }
+                    chatsSynced = !snapshot.getMetadata().isFromCache();
+                    syncStoryMarkers();
                     sortAndFilter(); // delivered receipts come from MessageNotifier's app-wide watcher
                 });
+    }
+
+    /**
+     * My own stories: shown as "My story", and the source of the housekeeping a server would
+     * do (see {@link Stories}): expired ones are deleted and my chats' markers are updated.
+     */
+    private void listenToMyStories() {
+        String uid = user.getUid();
+        storiesListener = Stories.itemsRef(uid).addSnapshotListener(MetadataChanges.INCLUDE, (snapshot, e) -> {
+            if (snapshot == null) return;
+            myStories = Stories.itemsFrom(snapshot.getDocuments());
+            myStoriesSynced = !snapshot.getMetadata().isFromCache();
+            Stories.deleteExpired(uid, myStories);
+            syncStoryMarkers();
+            applyFilter();
+        });
+    }
+
+    /**
+     * Tells the people I chat with until when I have a story. Waits for server data on both
+     * sides: a stale cache would remove the markers and put them back a moment later.
+     */
+    private void syncStoryMarkers() {
+        if (!myStoriesSynced || !chatsSynced) return;
+        Map<String, Long> markers = new HashMap<>();
+        for (Chat chat : allChats) {
+            if (!chat.saved) markers.put(chat.id, chat.myStory);
+        }
+        Stories.syncMarkers(user.getUid(), markers, Stories.until(myStories));
+    }
+
+    /** Opens the viewer on my own stories ({@code position} -1) or on someone in the row. */
+    private void openStories(int position) {
+        ArrayList<String> uids = new ArrayList<>();
+        ArrayList<String> names = new ArrayList<>();
+        if (position < 0) {
+            uids.add(user.getUid());
+            names.add(myDisplayName());
+        } else {
+            for (Ring ring : rings) {
+                uids.add(ring.uid);
+                names.add(ring.name);
+            }
+        }
+        StoryViewerActivity.open(this, uids, names, Math.max(0, position), null);
+    }
+
+    private String myDisplayName() {
+        if (!TextUtils.isEmpty(myName)) return myName;
+        return user.getEmail() == null ? getString(R.string.app_name) : user.getEmail();
+    }
+
+    /**
+     * Pull to refresh: asks the server for my chats and stories instead of waiting for the
+     * live listeners (which can lag after the phone was offline or asleep). What comes back
+     * goes through the same listeners, so the list, the stories row and the markers follow.
+     */
+    private void refresh(SwipeRefreshLayout indicator) {
+        String uid = user.getUid();
+        Tasks.whenAllComplete(
+                db.collection(CHATS).whereArrayContains("members", uid).get(Source.SERVER),
+                Stories.itemsRef(uid).get(Source.SERVER)
+        ).addOnCompleteListener(this, done -> {
+            indicator.setRefreshing(false);
+            boolean failed = false;
+            for (com.google.android.gms.tasks.Task<?> task : done.getResult()) {
+                if (!task.isSuccessful()) failed = true;
+            }
+            if (failed) Toast.makeText(this, R.string.error_network, Toast.LENGTH_SHORT).show();
+        });
     }
 
     /** Pinned chats first (the latest pin on top), then by the last message. */
@@ -255,10 +366,16 @@ public class ChatListActivity extends BaseActivity {
     private void applyFilter() {
         boolean searching = !query.isEmpty();
         int archivedCount = 0;
+        long now = System.currentTimeMillis();
         chats.clear();
+        rings.clear();
         for (Chat chat : allChats) {
             boolean archived = ChatFlags.isArchived(this, chat.id);
             if (archived) archivedCount++;
+            if (!archived && !chat.saved && chat.otherStory > now) {
+                rings.add(new Ring(chat.otherUid, chat.name, chat.otherStory,
+                        Stories.isUnseen(this, chat.otherUid, chat.otherStory)));
+            }
             if (searching) {
                 if (chat.name.toLowerCase(Locale.getDefault()).contains(query)
                         || (chat.lastMessage != null
@@ -273,10 +390,15 @@ public class ChatListActivity extends BaseActivity {
             setArchivedMode(false); // the last one was unarchived
             return;
         }
-        adapter.setArchivedCount(searching || showArchived ? 0 : archivedCount);
+        // Stories not seen yet come first, then the newest.
+        rings.sort((a, b) -> a.unseen != b.unseen ? (a.unseen ? -1 : 1) : Long.compare(b.until, a.until));
+        int archivedRow = searching || showArchived ? 0 : archivedCount;
+        adapter.setArchivedCount(archivedRow);
+        adapter.setStories(!searching && !showArchived, user.getUid(), myDisplayName(),
+                Stories.until(myStories) > 0);
         adapter.notifyDataSetChanged();
         emptyView.setText(searching ? R.string.no_search_results : R.string.no_chats);
-        emptyView.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+        emptyView.setVisibility(chats.isEmpty() && archivedRow == 0 ? View.VISIBLE : View.GONE);
     }
 
     private void setArchivedMode(boolean on) {
@@ -403,6 +525,9 @@ public class ChatListActivity extends BaseActivity {
         boolean fromMe;
         boolean readByOther;
         boolean deliveredToOther;
+        /** Until when I / the other person have a story (millis), 0 for none. */
+        long myStory;
+        long otherStory;
 
         /** Builds a row from a chats/{id} document as seen by {@code myUid}. */
         @SuppressWarnings("unchecked")
@@ -425,7 +550,14 @@ public class ChatListActivity extends BaseActivity {
             c.deliveredToOther = delivered != null && c.lastAt != null && !delivered.before(c.lastAt);
             c.otherTyping = doc.getDate("typing." + c.otherUid,
                     DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
+            c.myStory = millis(doc.get("stories." + myUid));
+            c.otherStory = millis(doc.get("stories." + c.otherUid));
             return c;
+        }
+
+        private static long millis(@Nullable Object time) {
+            return time instanceof com.google.firebase.Timestamp
+                    ? ((com.google.firebase.Timestamp) time).toDate().getTime() : 0;
         }
 
         boolean isTyping() {
@@ -449,20 +581,52 @@ public class ChatListActivity extends BaseActivity {
         void onChatLongClick(Chat chat);
 
         void onArchivedClick();
+
+        void onMyStoryClick();
+
+        /** @param position index in the stories row, not counting "My story" */
+        void onStoryClick(int position);
+    }
+
+    /** Someone I chat with who has a story. */
+    static final class Ring {
+        final String uid;
+        final String name;
+        final long until;
+        final boolean unseen;
+
+        Ring(String uid, String name, long until, boolean unseen) {
+            this.uid = uid;
+            this.name = name;
+            this.until = until;
+            this.unseen = unseen;
+        }
     }
 
     private static final class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         private static final int ROW = 0;
         private static final int ARCHIVED = 1;
+        private static final int STORIES = 2;
 
         private final List<Chat> chats;
         private final ChatListener listener;
+        private final RingAdapter ringAdapter;
         /** Above the chats, an "Archived" row while this is over 0. */
         private int archivedCount;
+        /** The stories row, first of all (not while searching or in the archive). */
+        private boolean showStories;
 
-        ChatAdapter(List<Chat> chats, ChatListener listener) {
+        ChatAdapter(List<Chat> chats, ChatListener listener, List<Ring> rings) {
             this.chats = chats;
             this.listener = listener;
+            this.ringAdapter = new RingAdapter(rings, listener);
+        }
+
+        void setStories(boolean show, String myUid, String myName, boolean myHasStory) {
+            showStories = show;
+            ringAdapter.myUid = myUid;
+            ringAdapter.myName = myName;
+            ringAdapter.myHasStory = myHasStory;
         }
 
         void setArchivedCount(int count) {
@@ -470,11 +634,12 @@ public class ChatListActivity extends BaseActivity {
         }
 
         private int headerCount() {
-            return archivedCount > 0 ? 1 : 0;
+            return (showStories ? 1 : 0) + (archivedCount > 0 ? 1 : 0);
         }
 
         @Override
         public int getItemViewType(int position) {
+            if (showStories && position == 0) return STORIES;
             return position < headerCount() ? ARCHIVED : ROW;
         }
 
@@ -482,6 +647,12 @@ public class ChatListActivity extends BaseActivity {
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+            if (viewType == STORIES) {
+                View row = inflater.inflate(R.layout.item_stories_row, parent, false);
+                ((RecyclerView) row.findViewById(R.id.stories_list)).setAdapter(ringAdapter);
+                return new RecyclerView.ViewHolder(row) {
+                };
+            }
             if (viewType == ARCHIVED) {
                 return new ArchivedHolder(inflater.inflate(R.layout.item_contact, parent, false));
             }
@@ -490,6 +661,10 @@ public class ChatListActivity extends BaseActivity {
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            if (holder.getItemViewType() == STORIES) {
+                ringAdapter.notifyDataSetChanged();
+                return;
+            }
             if (holder instanceof ArchivedHolder) {
                 ((ArchivedHolder) holder).count.setText(String.valueOf(archivedCount));
                 holder.itemView.setOnClickListener(v -> listener.onArchivedClick());
@@ -590,6 +765,70 @@ public class ChatListActivity extends BaseActivity {
                 icon.setVisibility(View.VISIBLE);
                 ((TextView) v.findViewById(R.id.name)).setText(R.string.archived_chats);
                 count = v.findViewById(R.id.subtitle);
+            }
+        }
+    }
+
+    /** The stories row: "My story" first, then {@link Ring}s. */
+    private static final class RingAdapter extends RecyclerView.Adapter<RingAdapter.Holder> {
+        private final List<Ring> rings;
+        private final ChatListener listener;
+        String myUid;
+        String myName = "";
+        boolean myHasStory;
+
+        RingAdapter(List<Ring> rings, ChatListener listener) {
+            this.rings = rings;
+            this.listener = listener;
+        }
+
+        @NonNull
+        @Override
+        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            return new Holder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_story_ring, parent, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull Holder h, int position) {
+            if (position == 0) {
+                AvatarLoader.bind(h.avatar, myUid, myName);
+                h.name.setText(R.string.story_mine);
+                h.ring.setVisibility(myHasStory ? View.VISIBLE : View.INVISIBLE);
+                h.ring.setBackgroundResource(R.drawable.bg_story_ring_seen);
+                h.add.setVisibility(myHasStory ? View.GONE : View.VISIBLE);
+                h.itemView.setContentDescription(h.itemView.getContext().getString(
+                        myHasStory ? R.string.story_mine : R.string.story_add));
+                h.itemView.setOnClickListener(v -> listener.onMyStoryClick());
+                return;
+            }
+            Ring ring = rings.get(position - 1);
+            AvatarLoader.bind(h.avatar, ring.uid, ring.name);
+            h.name.setText(ring.name);
+            h.ring.setVisibility(View.VISIBLE);
+            h.ring.setBackgroundResource(ring.unseen ? R.drawable.bg_story_ring : R.drawable.bg_story_ring_seen);
+            h.add.setVisibility(View.GONE);
+            h.itemView.setContentDescription(
+                    h.itemView.getContext().getString(R.string.story_of, ring.name));
+            int index = position - 1; // rebound whenever the row changes
+            h.itemView.setOnClickListener(v -> listener.onStoryClick(index));
+        }
+
+        @Override
+        public int getItemCount() {
+            return rings.size() + 1;
+        }
+
+        static final class Holder extends RecyclerView.ViewHolder {
+            final TextView avatar, name;
+            final View ring, add;
+
+            Holder(View v) {
+                super(v);
+                avatar = v.findViewById(R.id.avatar);
+                name = v.findViewById(R.id.name);
+                ring = v.findViewById(R.id.story_ring);
+                add = v.findViewById(R.id.story_add_badge);
             }
         }
     }

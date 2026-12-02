@@ -53,6 +53,7 @@ import com.example.talkflow.R;
 import com.example.talkflow.call.CallActivity;
 import com.example.talkflow.media.AvatarLoader;
 import com.example.talkflow.media.MediaRepository;
+import com.example.talkflow.stories.StoryViewerActivity;
 import com.example.talkflow.media.VideoNotePlayer;
 import com.example.talkflow.media.VideoNoteRecorder;
 import com.example.talkflow.media.VoicePlayer;
@@ -653,6 +654,12 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             m.replyId = String.valueOf(reply.get("id"));
             m.replySenderId = reply.get("senderId") == null ? null : String.valueOf(reply.get("senderId"));
             m.replyText = reply.get("text") == null ? "" : String.valueOf(reply.get("text"));
+        }
+        Map<String, Object> story = (Map<String, Object>) doc.get("story");
+        if (story != null && story.get("id") != null && story.get("ownerId") != null) {
+            m.storyId = String.valueOf(story.get("id"));
+            m.storyOwnerId = String.valueOf(story.get("ownerId"));
+            m.storyText = story.get("text") == null ? "" : String.valueOf(story.get("text"));
         }
         return m;
     }
@@ -1434,6 +1441,16 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             return;
         }
         messageList.smoothScrollToPosition(index);
+    }
+
+    /** A reply to a story: opens it, if it is still there (the viewer says so when it isn't). */
+    @Override
+    public void onStoryQuoteClick(Message m) {
+        ArrayList<String> uids = new ArrayList<>();
+        ArrayList<String> names = new ArrayList<>();
+        uids.add(m.storyOwnerId);
+        names.add(m.storyOwnerId.equals(user.getUid()) ? myName(user) : otherName);
+        StoryViewerActivity.open(this, uids, names, 0, m.storyId);
     }
 
     @Override

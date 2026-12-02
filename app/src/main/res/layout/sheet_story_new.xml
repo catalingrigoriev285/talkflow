@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- New story: Gallery, Camera, Video, Text. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:paddingTop="20dp"
+    android:paddingBottom="28dp">
+
+    <LinearLayout
+        android:id="@+id/story_new_gallery"
+        style="@style/Talkflow.AttachOption"
+        android:layout_width="84dp">
+
+        <ImageView
+            style="@style/Talkflow.AttachIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_image" />
+
+        <TextView
+            style="@style/Talkflow.InfoActionLabel"
+            android:text="@string/attach_gallery" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/story_new_camera"
+        style="@style/Talkflow.AttachOption"
+        android:layout_width="84dp">
+
+        <ImageView
+            style="@style/Talkflow.AttachIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_camera" />
+
+        <TextView
+            style="@style/Talkflow.InfoActionLabel"
+            android:text="@string/attach_camera" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/story_new_video"
+        style="@style/Talkflow.AttachOption"
+        android:layout_width="84dp">
+
+        <ImageView
+            style="@style/Talkflow.AttachIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_videocam" />
+
+        <TextView
+            style="@style/Talkflow.InfoActionLabel"
+            android:text="@string/story_new_video" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/story_new_text"
+        style="@style/Talkflow.AttachOption"
+        android:layout_width="84dp">
+
+        <ImageView
+            style="@style/Talkflow.AttachIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_text" />
+
+        <TextView
+            style="@style/Talkflow.InfoActionLabel"
+            android:text="@string/story_new_text" />
+    </LinearLayout>
+</LinearLayout>

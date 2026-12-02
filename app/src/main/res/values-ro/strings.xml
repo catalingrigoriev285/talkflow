@@ -432,4 +432,40 @@
     <string name="nearby_shake_waiting">Scutură! Se așteaptă celălalt telefon…</string>
     <string name="nearby_shake_none">Nimeni altcineva nu și-a scuturat telefonul</string>
     <string name="nearby_shake_matched">Conectat cu %1$s</string>
+
+    <!-- Stories -->
+    <string name="story_mine">Povestea mea</string>
+    <string name="story_add">Adaugă o poveste</string>
+    <string name="story_of">Povestea lui %1$s</string>
+    <string name="story_new_video">Video</string>
+    <string name="story_new_text">Text</string>
+    <string name="story_photo">📷 Fotografie</string>
+    <string name="story_video">📹 Video</string>
+    <string name="story_quote">Poveste</string>
+    <string name="story_close">Închide</string>
+    <string name="story_reply_hint">Răspunde…</string>
+    <string name="story_reply_sent">Răspuns trimis</string>
+    <string name="story_reaction_sent">Reacție trimisă</string>
+    <string name="story_react_with">Reacționează cu %1$s</string>
+    <string name="story_unavailable">Această poveste nu mai este disponibilă</string>
+    <string name="story_load_failed">Povestea nu a putut fi încărcată. Verifică conexiunea.</string>
+    <string name="story_delete_confirm">Ștergi această poveste?</string>
+    <string name="story_no_views">Nicio vizualizare încă</string>
+    <plurals name="story_views">
+        <item quantity="one">%d vizualizare</item>
+        <item quantity="few">%d vizualizări</item>
+        <item quantity="other">%d de vizualizări</item>
+    </plurals>
+    <string name="story_viewers_title">Văzută de</string>
+    <string name="story_text_hint">Scrie o poveste</string>
+    <string name="story_change_color">Schimbă culoarea fundalului</string>
+    <string name="story_flip_camera">Schimbă camera</string>
+    <string name="story_record">Înregistrează</string>
+    <string name="story_record_hint">Atinge pentru a înregistra, până la 30 de secunde</string>
+    <string name="story_camera_permission">Permite accesul la cameră și microfon ca să înregistrezi o poveste video</string>
+    <string name="story_camera_failed">Videoclipul nu a putut fi înregistrat</string>
+    <string name="story_video_too_short">A fost prea scurt. Atinge din nou ca să oprești înregistrarea.</string>
+    <string name="story_video_too_large">Videoclipul este prea mare pentru o poveste. Încearcă unul mai scurt.</string>
+    <string name="story_post">Publică povestea</string>
+    <string name="story_posted">Poveste publicată</string>
 </resources>

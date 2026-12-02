@@ -53,4 +53,7 @@
     <color name="tf_storage_files">#3DBA72</color>
     <color name="tf_storage_avatars">#EE6C8D</color>
     <color name="tf_storage_other">#9AA6B2</color>
+
+    <!-- Stories: the ring around someone whose stories I have all seen. -->
+    <color name="tf_story_seen">#C5CBD1</color>
 </resources>

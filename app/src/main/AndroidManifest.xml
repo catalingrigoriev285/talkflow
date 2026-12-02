@@ -135,6 +135,18 @@
         <activity
             android:name=".chat.ImageViewerActivity"
             android:exported="false" />
+        <!-- Stories keep what is on screen (a recording, the place in a story) when the phone
+             is turned, instead of starting again. -->
+        <activity
+            android:name=".stories.StoryViewerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".stories.StoryComposeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".call.CallActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
