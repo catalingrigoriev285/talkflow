@@ -104,6 +104,7 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
             FirebaseMessaging.getInstance().deleteToken(); // the next sign-in gets a fresh token
             FirebaseAuth.getInstance().signOut();
             GoogleSignIn.clearState(context);
+            Drafts.clearAll(context);
             onSignedOut.run();
         };
         if (user == null) {
@@ -127,6 +128,7 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
         Context context = SettingsActivity.localized(appContext); // strings in the app language
         if (!NotificationSettingsActivity.isEnabled(context)) return;
         if (chatId.equals(ChatActivity.openChatId)) return; // already reading this chat
+        if (ChatFlags.isMuted(context, chatId)) return;
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
                 Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             return;
@@ -191,6 +193,7 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
         Context context = SettingsActivity.localized(appContext);
         if (!NotificationSettingsActivity.isEnabled(context)) return;
         if (chatId.equals(ChatActivity.openChatId)) return; // they can see it already
+        if (ChatFlags.isMuted(context, chatId)) return;
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
                 Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             return;

@@ -361,10 +361,13 @@
     <string name="nearby_permission_hint">Talkflow uses Bluetooth and Wi‑Fi to find people around you. You are visible to others only while this screen is open.</string>
     <string name="nearby_allow">Allow</string>
     <string name="nearby_open_settings">Open settings</string>
-    <string name="nearby_bluetooth_off">Turn on Bluetooth to find more people nearby.</string>
+    <string name="nearby_bluetooth_only">Searching over Bluetooth only. Turn on Wi‑Fi to find more people and to call without internet.</string>
+    <string name="nearby_wifi_only">Searching over Wi‑Fi only, which finds people on the same network. Turn on Bluetooth to find more people.</string>
+    <string name="nearby_radios_off">Turn on Bluetooth or Wi‑Fi</string>
+    <string name="nearby_radios_off_hint">Talkflow needs at least one of them to find people nearby. The search starts by itself when you turn one on.</string>
     <string name="nearby_location_off">Turn on Location: this Android version needs it to find nearby devices.</string>
     <string name="nearby_error">Couldn\'t start searching</string>
-    <string name="nearby_error_hint">Check that Bluetooth and Wi‑Fi are turned on, then try again.</string>
+    <string name="nearby_error_hint">Something stopped the search (%1$s). Check that Bluetooth or Wi‑Fi is turned on, then try again.</string>
     <string name="nearby_retry">Try again</string>
     <string name="nearby_peer_subtitle">Found nearby · name not verified</string>
     <string name="nearby_message">Message</string>
@@ -372,4 +375,27 @@
     <string name="nearby_no_network_message">For a call without internet the two phones need a shared network. Connect both to the same Wi‑Fi, or turn on the hotspot on one phone and join it from the other, then call again.</string>
     <string name="call_nearby_no_network">No shared network with this phone</string>
     <string name="call_nearby_lost">Lost the nearby connection</string>
+
+    <!-- Forward, edit -->
+    <string name="action_forward">Forward</string>
+    <string name="action_edit">Edit</string>
+    <string name="forward_to">Forward to…</string>
+    <string name="forwarded">Forwarded</string>
+    <string name="forwarded_to">Forwarded to %1$s</string>
+    <string name="edited">edited</string>
+    <string name="edit_message">Edit message</string>
+    <string name="cancel_edit">Cancel editing</string>
+
+    <!-- Chat list: pin, mute, archive, drafts -->
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_mute">Mute notifications</string>
+    <string name="action_unmute">Unmute notifications</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_unarchive">Unarchive</string>
+    <string name="archived_chats">Archived</string>
+    <string name="back">Back</string>
+    <string name="chat_pinned">Pinned</string>
+    <string name="chat_muted">Muted</string>
+    <string name="draft_prefix">Draft:</string>
 </resources>

@@ -5,10 +5,14 @@ import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.location.LocationManager;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -26,6 +30,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.location.LocationManagerCompat;
 
+import com.google.android.gms.nearby.connection.ConnectionsStatusCodes;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
@@ -78,6 +83,25 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
     private MaterialButton actionButton;
     private boolean askedThisVisit;
     private boolean failed;
+    private int failedCode;
+    private boolean bluetoothWasOn;
+    private boolean wifiWasOn;
+
+    /** Bluetooth or Wi-Fi was switched on or off: search again with what is available now. */
+    private final BroadcastReceiver radioReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            boolean bluetooth = bluetoothOn();
+            boolean wifi = wifiOn();
+            if (bluetooth == bluetoothWasOn && wifi == wifiWasOn) return; // still turning on / off
+            bluetoothWasOn = bluetooth;
+            wifiWasOn = wifi;
+            failed = false;
+            NearbyLink.stop();
+            clearPeers();
+            refresh();
+        }
+    };
 
     private final ActivityResultLauncher<String[]> permissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> refresh());
@@ -110,6 +134,11 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
         super.onStart();
         if (user == null) return;
         failed = false;
+        bluetoothWasOn = bluetoothOn();
+        wifiWasOn = wifiOn();
+        IntentFilter radios = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
+        radios.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
+        ContextCompat.registerReceiver(this, radioReceiver, radios, ContextCompat.RECEIVER_NOT_EXPORTED);
         refresh();
         if (CallManager.consumeNearbyNetworkHint()) {
             new MaterialAlertDialogBuilder(this)
@@ -122,6 +151,7 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
 
     @Override
     protected void onStop() {
+        if (user != null) unregisterReceiver(radioReceiver);
         NearbyLink.stop();
         clearPeers();
         if (radar != null) radar.setScanning(false);
@@ -186,9 +216,18 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
                     });
             return;
         }
+        if (!bluetoothOn() && !wifiOn()) {
+            // Nothing to search with. The receiver starts the search when one is switched on.
+            NearbyLink.stop();
+            clearPeers();
+            radar.setScanning(false);
+            show(R.string.nearby_radios_off, getString(R.string.nearby_radios_off_hint), 0, null);
+            return;
+        }
         if (failed) {
             radar.setScanning(false);
-            show(R.string.nearby_error, getString(R.string.nearby_error_hint), R.string.nearby_retry, v -> {
+            String reason = ConnectionsStatusCodes.getStatusCodeString(failedCode);
+            show(R.string.nearby_error, getString(R.string.nearby_error_hint, reason), R.string.nearby_retry, v -> {
                 failed = false;
                 NearbyLink.stop();
                 refresh();
@@ -206,8 +245,10 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
         String hint = getString(R.string.nearby_hint);
         if (Build.VERSION.SDK_INT <= 30 && !locationOn()) {
             hint = getString(R.string.nearby_location_off);
+        } else if (!wifiOn()) {
+            hint = getString(R.string.nearby_bluetooth_only);
         } else if (!bluetoothOn()) {
-            hint = getString(R.string.nearby_bluetooth_off) + "\n\n" + hint;
+            hint = getString(R.string.nearby_wifi_only);
         }
         show(spots.isEmpty() ? R.string.nearby_searching : R.string.nearby_found, hint, 0, null);
     }
@@ -228,6 +269,11 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
         } catch (SecurityException e) {
             return true; // can't tell; don't nag
         }
+    }
+
+    private boolean wifiOn() {
+        WifiManager manager = getApplicationContext().getSystemService(WifiManager.class);
+        return manager != null && manager.isWifiEnabled();
     }
 
     private boolean locationOn() {
@@ -293,8 +339,9 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
     }
 
     @Override
-    public void onError() {
+    public void onError(int statusCode) {
         failed = true;
+        failedCode = statusCode;
         refresh();
     }
 

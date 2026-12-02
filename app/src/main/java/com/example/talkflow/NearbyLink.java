@@ -66,8 +66,11 @@ final class NearbyLink {
 
         void onPeerLost(String endpointId);
 
-        /** Advertising or discovery could not start (Bluetooth / Wi-Fi off, permission missing…). */
-        void onError();
+        /**
+         * Neither advertising nor discovery could start. {@code statusCode} is the Nearby
+         * status ({@link ConnectionsStatusCodes}), e.g. a missing permission or a radio error.
+         */
+        void onError(int statusCode);
     }
 
     private static final String TAG = "TalkflowNearby";
@@ -101,6 +104,9 @@ final class NearbyLink {
     private static String myUid = "";
     private static String myInfo = "";
     private static boolean scanning;
+    /** Why advertising / discovery didn't start (a status code), or 0. */
+    private static int advertisingError;
+    private static int discoveryError;
 
     private NearbyLink() {
     }
@@ -117,16 +123,16 @@ final class NearbyLink {
             return;
         }
         scanning = true;
+        advertisingError = 0;
+        discoveryError = 0;
         myUid = uid;
         myInfo = uid + "|" + clip(name);
         client.startAdvertising(myInfo, SERVICE_ID, LIFECYCLE,
                         new AdvertisingOptions.Builder().setStrategy(STRATEGY).build())
-                .addOnFailureListener(e -> failed("advertising", e,
-                        ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING));
+                .addOnFailureListener(e -> failed(true, e, ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING));
         client.startDiscovery(SERVICE_ID, DISCOVERY,
                         new DiscoveryOptions.Builder().setStrategy(STRATEGY).build())
-                .addOnFailureListener(e -> failed("discovery", e,
-                        ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING));
+                .addOnFailureListener(e -> failed(false, e, ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING));
     }
 
     /** Hides this phone again. Links held by a call stay up. */
@@ -154,10 +160,21 @@ final class NearbyLink {
         KNOWN.clear();
     }
 
-    private static void failed(String what, Exception e, int harmlessCode) {
-        if (e instanceof ApiException && ((ApiException) e).getStatusCode() == harmlessCode) return;
-        Log.w(TAG, "Could not start " + what, e);
-        if (listener != null) listener.onError();
+    /**
+     * One half failing is not fatal: a phone that can only scan still sees others, and one that
+     * can only advertise is still seen. The radar reports an error when both halves failed.
+     */
+    private static void failed(boolean advertising, Exception e, int harmlessCode) {
+        int code = e instanceof ApiException ? ((ApiException) e).getStatusCode()
+                : ConnectionsStatusCodes.STATUS_ERROR;
+        if (code == harmlessCode || !scanning) return;
+        Log.w(TAG, "Could not start " + (advertising ? "advertising" : "discovery"), e);
+        if (advertising) {
+            advertisingError = code;
+        } else {
+            discoveryError = code;
+        }
+        if (advertisingError != 0 && discoveryError != 0 && listener != null) listener.onError(code);
     }
 
     // ---- Links for calls --------------------------------------------------------------------

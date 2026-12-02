@@ -55,7 +55,8 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Owner-only profile data, e.g. the phone number while it is hidden.
+    // Owner-only data: the phone number while it is hidden, and which chats the owner has
+    // pinned, muted or archived.
     match /private/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
@@ -131,7 +132,9 @@ service cloud.firestore {
           // Only the fields the app writes: no pre-set reactions, deleted or deletedFor.
           return d.keys().hasOnly(['senderId', 'createdAt', 'type', 'text', 'mediaId', 'mediaParts',
                                    'width', 'height', 'durationMs', 'fileName', 'fileSize',
-                                   'mimeType', 'replyTo', 'callId', 'video', 'callStatus'])
+                                   'mimeType', 'replyTo', 'callId', 'video', 'callStatus',
+                                   'forwarded'])
+            && d.get('forwarded', true) == true
             && d.get('fileName', '') is string && d.get('fileName', '').size() <= 512
             && d.get('mimeType', '') is string && d.get('mimeType', '').size() <= 256
             && d.get('callStatus', '') is string && d.get('callStatus', '').size() <= 16
@@ -162,7 +165,18 @@ service cloud.firestore {
             && request.resource.data.get('text', '') == ''
             && changedOnly(['deleted', 'text', 'mediaId', 'replyTo', 'width', 'height',
                             'durationMs', 'fileName', 'fileSize', 'mimeType',
-                            'callId', 'video', 'callStatus', 'mediaParts', 'reactions']))
+                            'callId', 'video', 'callStatus', 'mediaParts', 'reactions',
+                            'edited', 'forwarded']))
+          ||
+          // Edit: the sender changes the text of their own text message, unless it was deleted.
+          (resource.data.senderId == request.auth.uid
+            && resource.data.get('type', 'text') == 'text'
+            && resource.data.get('deleted', false) != true
+            && changedOnly(['text', 'edited'])
+            && request.resource.data.edited == true
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 4096)
           ||
           // Delete for me: a member adds only their own uid to deletedFor (and removes none).
           (changedOnly(['deletedFor'])

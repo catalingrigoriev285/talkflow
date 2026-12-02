@@ -53,6 +53,7 @@ final class MessageNotifier {
             if (watcher != null) watcher.remove();
             watcher = null;
             watchedUid = uid;
+            ChatFlags.watch(app, uid); // muted chats don't notify
             if (uid == null) return;
             watcher = FirebaseFirestore.getInstance().collection(BaseActivity.CHATS)
                     .whereArrayContains("members", uid)

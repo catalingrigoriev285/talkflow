@@ -53,7 +53,8 @@ import java.util.Map;
  * <pre>
  * users/{uid}                    name, username, bio, photoVersion, online, lastSeen,
  *                                createdAt, privacy {...}; email / phone only while shown
- * private/{uid}                  phone (owner only)
+ * private/{uid}                  phone, pinned {chatId: millis}, muted {chatId: true},
+ *                                archived {chatId: true} (owner only)
  * usernames/{lowercase}          uid
  * lookups/{e:email | p:digits}   uid
  * avatars/{uid}                  data (JPEG bytes), updatedAt
@@ -65,7 +66,7 @@ import java.util.Map;
  * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
  *                                mediaId, mediaParts, width, height, durationMs, fileName, fileSize,
  *                                mimeType, replyTo {id, senderId, text}, deleted, deletedFor [uid],
- *                                callId, video, callStatus, reactions {uid: emoji}
+ *                                callId, video, callStatus, reactions {uid: emoji}, forwarded, edited
  * chats/{chatId}/media/{id}      senderId, data (bytes), createdAt
  * chats/{chatId}/calls/{id}      callerId, calleeId, video, status, offer, answer, ringing,
  *                                cameraOff {uid: bool}, createdAt, answeredAt, endedAt

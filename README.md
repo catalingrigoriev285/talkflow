@@ -4,8 +4,9 @@ Talkflow is a one-to-one chat app for Android in the style of WhatsApp, with a b
 
 ## Features
 
-- **Messaging**: text, photos, voice messages, files and round video messages ("video circles", up to 30 s). Replies (also by swiping right), copy, delete for me or for everyone, and emoji reactions (long-press, or double-tap for 👍).
+- **Messaging**: text, photos, voice messages, files and round video messages ("video circles", up to 30 s). Replies (also by swiping right), forward, edit, copy, delete for me or for everyone, and emoji reactions (long-press, or double-tap for 👍). Unsent text is kept as a draft.
 - **Delivery state**: sent, delivered and read ticks, typing indicator, online and last-seen status.
+- **Chat list**: pin, mute and archive chats (long-press a chat). These are private to you and follow your account to another phone.
 - **Saved Messages**: a private chat with yourself. Any message can be saved there.
 - **Voice and video calls**: peer-to-peer WebRTC, with a call history screen.
 - **Nearby**: a radar that finds other Talkflow phones over Bluetooth and Wi-Fi and calls them without internet, as long as both phones share a network (the same Wi-Fi, or one phone's hotspot).

@@ -9,7 +9,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
@@ -34,6 +37,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.navigation.NavigationView;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -75,6 +79,11 @@ public class ChatListActivity extends BaseActivity {
     private DrawerLayout drawerLayout;
     private ChatAdapter adapter;
     private TextView emptyView;
+    private MaterialToolbar toolbar;
+    /** Showing the archived chats instead of the main list. */
+    private boolean showArchived;
+    private OnBackPressedCallback leaveArchived;
+    private final Runnable flagsChanged = this::sortAndFilter;
     private ListenerRegistration chatsListener;
     private ListenerRegistration profileListener;
     private final ActivityResultLauncher<String> notificationPermission =
@@ -91,14 +100,39 @@ public class ChatListActivity extends BaseActivity {
         setupEdgeToEdge(findViewById(R.id.app_bar), findViewById(R.id.content_root), true);
 
         drawerLayout = findViewById(R.id.drawer_layout);
-        MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        toolbar.setNavigationOnClickListener(v -> drawerLayout.openDrawer(GravityCompat.START));
+        toolbar = findViewById(R.id.toolbar);
+        toolbar.setNavigationOnClickListener(v -> {
+            if (showArchived) setArchivedMode(false);
+            else drawerLayout.openDrawer(GravityCompat.START);
+        });
         setupSearch(toolbar.getMenu().findItem(R.id.action_search));
 
         setupDrawer();
 
         emptyView = findViewById(R.id.empty_view);
-        adapter = new ChatAdapter(chats, user.getUid(), chat -> openChat(chat.id, chat.name));
+        adapter = new ChatAdapter(chats, new ChatListener() {
+            @Override
+            public void onChatClick(Chat chat) {
+                openChat(chat.id, chat.name);
+            }
+
+            @Override
+            public void onChatLongClick(Chat chat) {
+                showChatMenu(chat);
+            }
+
+            @Override
+            public void onArchivedClick() {
+                setArchivedMode(true);
+            }
+        });
+        leaveArchived = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                setArchivedMode(false);
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, leaveArchived);
         RecyclerView list = findViewById(R.id.chat_list);
         list.setAdapter(adapter);
 
@@ -146,6 +180,7 @@ public class ChatListActivity extends BaseActivity {
         if (user == null) return;
         MessageNotifier.chatListVisible = true;
         ensureProfile(user);
+        ChatFlags.addObserver(flagsChanged);
         listenToChats();
         listenToProfile();
         handler.postDelayed(typingRefresh, 3_000);
@@ -155,6 +190,7 @@ public class ChatListActivity extends BaseActivity {
     protected void onStop() {
         MessageNotifier.chatListVisible = false;
         handler.removeCallbacks(typingRefresh);
+        ChatFlags.removeObserver(flagsChanged);
         if (chatsListener != null) chatsListener.remove();
         if (profileListener != null) profileListener.remove();
         super.onStop();
@@ -184,25 +220,83 @@ public class ChatListActivity extends BaseActivity {
                         }
                         allChats.add(chat);
                     }
-                    allChats.sort((a, b) -> Long.compare(b.sortKey(), a.sortKey()));
-                    applyFilter(); // delivered receipts come from MessageNotifier's app-wide watcher
+                    sortAndFilter(); // delivered receipts come from MessageNotifier's app-wide watcher
                 });
     }
 
+    /** Pinned chats first (the latest pin on top), then by the last message. */
+    private void sortAndFilter() {
+        allChats.sort((a, b) -> {
+            long pinA = ChatFlags.pinnedAt(this, a.id);
+            long pinB = ChatFlags.pinnedAt(this, b.id);
+            if (pinA != pinB) return Long.compare(pinB, pinA);
+            return Long.compare(b.sortKey(), a.sortKey());
+        });
+        applyFilter();
+    }
+
+    /**
+     * The main list hides archived chats behind an "Archived" row; the archived mode shows
+     * only those. A search looks through both.
+     */
     private void applyFilter() {
+        boolean searching = !query.isEmpty();
+        int archivedCount = 0;
         chats.clear();
         for (Chat chat : allChats) {
-            if (query.isEmpty()
-                    || chat.name.toLowerCase(Locale.getDefault()).contains(query)
-                    || (chat.lastMessage != null
-                    && chat.lastMessage.toLowerCase(Locale.getDefault()).contains(query))) {
+            boolean archived = ChatFlags.isArchived(this, chat.id);
+            if (archived) archivedCount++;
+            if (searching) {
+                if (chat.name.toLowerCase(Locale.getDefault()).contains(query)
+                        || (chat.lastMessage != null
+                        && chat.lastMessage.toLowerCase(Locale.getDefault()).contains(query))) {
+                    chats.add(chat);
+                }
+            } else if (archived == showArchived) {
                 chats.add(chat);
             }
         }
+        if (showArchived && archivedCount == 0) {
+            setArchivedMode(false); // the last one was unarchived
+            return;
+        }
+        adapter.setArchivedCount(searching || showArchived ? 0 : archivedCount);
         adapter.notifyDataSetChanged();
-        boolean empty = chats.isEmpty();
-        emptyView.setText(query.isEmpty() ? R.string.no_chats : R.string.no_search_results);
-        emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
+        emptyView.setText(searching ? R.string.no_search_results : R.string.no_chats);
+        emptyView.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private void setArchivedMode(boolean on) {
+        showArchived = on;
+        leaveArchived.setEnabled(on);
+        toolbar.setTitle(on ? R.string.archived_chats : R.string.app_name);
+        toolbar.setNavigationIcon(on ? R.drawable.ic_arrow_back : R.drawable.ic_menu);
+        toolbar.setNavigationContentDescription(on ? R.string.back : R.string.open_menu);
+        findViewById(R.id.new_message_fab).setVisibility(on ? View.GONE : View.VISIBLE);
+        drawerLayout.setDrawerLockMode(on ? DrawerLayout.LOCK_MODE_LOCKED_CLOSED : DrawerLayout.LOCK_MODE_UNLOCKED);
+        applyFilter();
+    }
+
+    /** Long-press on a chat: pin, mute, archive. Saved Messages can only be pinned. */
+    private void showChatMenu(Chat chat) {
+        String me = user.getUid();
+        boolean pinned = ChatFlags.isPinned(this, chat.id);
+        boolean muted = ChatFlags.isMuted(this, chat.id);
+        boolean archived = ChatFlags.isArchived(this, chat.id);
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add(getString(pinned ? R.string.action_unpin : R.string.action_pin));
+        actions.add(() -> ChatFlags.setPinned(me, chat.id, !pinned));
+        if (!chat.saved) {
+            labels.add(getString(muted ? R.string.action_unmute : R.string.action_mute));
+            actions.add(() -> ChatFlags.setMuted(me, chat.id, !muted));
+            labels.add(getString(archived ? R.string.action_unarchive : R.string.action_archive));
+            actions.add(() -> ChatFlags.setArchived(me, chat.id, !archived));
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(chat.name)
+                .setItems(labels.toArray(new String[0]), (dialog, which) -> actions.get(which).run())
+                .show();
     }
 
     private void listenToProfile() {
@@ -335,31 +429,60 @@ public class ChatListActivity extends BaseActivity {
         }
     }
 
-    interface OnChatClickListener {
+    interface ChatListener {
         void onChatClick(Chat chat);
+
+        void onChatLongClick(Chat chat);
+
+        void onArchivedClick();
     }
 
-    private static final class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.Holder> {
-        private final List<Chat> chats;
-        private final String myUid;
-        private final OnChatClickListener listener;
+    private static final class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        private static final int ROW = 0;
+        private static final int ARCHIVED = 1;
 
-        ChatAdapter(List<Chat> chats, String myUid, OnChatClickListener listener) {
+        private final List<Chat> chats;
+        private final ChatListener listener;
+        /** Above the chats, an "Archived" row while this is over 0. */
+        private int archivedCount;
+
+        ChatAdapter(List<Chat> chats, ChatListener listener) {
             this.chats = chats;
-            this.myUid = myUid;
             this.listener = listener;
+        }
+
+        void setArchivedCount(int count) {
+            archivedCount = count;
+        }
+
+        private int headerCount() {
+            return archivedCount > 0 ? 1 : 0;
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            return position < headerCount() ? ARCHIVED : ROW;
         }
 
         @NonNull
         @Override
-        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_chat, parent, false);
-            return new Holder(view);
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+            if (viewType == ARCHIVED) {
+                return new ArchivedHolder(inflater.inflate(R.layout.item_contact, parent, false));
+            }
+            return new Holder(inflater.inflate(R.layout.item_chat, parent, false));
         }
 
         @Override
-        public void onBindViewHolder(@NonNull Holder h, int position) {
-            Chat chat = chats.get(position);
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            if (holder instanceof ArchivedHolder) {
+                ((ArchivedHolder) holder).count.setText(String.valueOf(archivedCount));
+                holder.itemView.setOnClickListener(v -> listener.onArchivedClick());
+                return;
+            }
+            Holder h = (Holder) holder;
+            Chat chat = chats.get(position - headerCount());
             Context context = h.itemView.getContext();
             if (chat.saved) {
                 AvatarLoader.bindSaved(h.avatar);
@@ -370,9 +493,19 @@ public class ChatListActivity extends BaseActivity {
             h.time.setText(formatChatTime(context, chat.lastAt));
             h.onlineDot.setVisibility(View.GONE);
 
+            String draft = Drafts.get(context, chat.id);
             if (!chat.saved && chat.isTyping()) {
                 h.message.setText(R.string.status_typing);
                 h.message.setTextColor(ContextCompat.getColor(context, R.color.tf_primary));
+                h.readStatus.setVisibility(View.GONE);
+            } else if (!draft.isEmpty()) {
+                // Like WhatsApp: what I started typing replaces the preview.
+                SpannableStringBuilder text = new SpannableStringBuilder(context.getString(R.string.draft_prefix));
+                text.setSpan(new ForegroundColorSpan(ContextCompat.getColor(context, R.color.tf_danger)),
+                        0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text.append(' ').append(draft.replace('\n', ' '));
+                h.message.setText(text);
+                h.message.setTextColor(ContextCompat.getColor(context, R.color.tf_text_secondary));
                 h.readStatus.setVisibility(View.GONE);
             } else {
                 h.message.setText(chat.lastMessage == null ? "" : chat.lastMessage);
@@ -384,28 +517,37 @@ public class ChatListActivity extends BaseActivity {
                 ImageViewCompat.setImageTintList(h.readStatus, ColorStateList.valueOf(ContextCompat.getColor(
                         context, chat.readByOther ? R.color.tf_read_check : R.color.tf_text_secondary)));
             }
-            // WhatsApp highlights the time of chats with unread messages in the accent color.
+            boolean muted = ChatFlags.isMuted(context, chat.id);
+            h.muted.setVisibility(muted ? View.VISIBLE : View.GONE);
+            h.pinned.setVisibility(ChatFlags.isPinned(context, chat.id) ? View.VISIBLE : View.GONE);
+            // WhatsApp highlights the time of chats with unread messages in the accent color;
+            // muted chats stay grey.
+            boolean highlight = chat.unread > 0 && !muted;
             h.time.setTextColor(ContextCompat.getColor(
-                    context, chat.unread > 0 ? R.color.tf_primary : R.color.tf_text_secondary));
+                    context, highlight ? R.color.tf_primary : R.color.tf_text_secondary));
             if (chat.unread > 0) {
                 h.badge.setVisibility(View.VISIBLE);
                 h.badge.setText(String.valueOf(chat.unread));
-                h.badge.setBackgroundTintList(ColorStateList.valueOf(
-                        ContextCompat.getColor(context, R.color.tf_badge)));
+                h.badge.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(
+                        context, muted ? R.color.tf_badge_muted : R.color.tf_badge)));
             } else {
                 h.badge.setVisibility(View.GONE);
             }
             h.itemView.setOnClickListener(v -> listener.onChatClick(chat));
+            h.itemView.setOnLongClickListener(v -> {
+                listener.onChatLongClick(chat);
+                return true;
+            });
         }
 
         @Override
         public int getItemCount() {
-            return chats.size();
+            return chats.size() + headerCount();
         }
 
         static final class Holder extends RecyclerView.ViewHolder {
             final TextView avatar, name, message, time, badge;
-            final View onlineDot;
+            final View onlineDot, muted, pinned;
             final ImageView readStatus;
 
             Holder(View v) {
@@ -417,6 +559,23 @@ public class ChatListActivity extends BaseActivity {
                 badge = v.findViewById(R.id.unread_badge);
                 onlineDot = v.findViewById(R.id.online_dot);
                 readStatus = v.findViewById(R.id.read_status);
+                muted = v.findViewById(R.id.muted_icon);
+                pinned = v.findViewById(R.id.pinned_icon);
+            }
+        }
+
+        /** The "Archived" row: the contact row layout with an icon and the number of chats. */
+        static final class ArchivedHolder extends RecyclerView.ViewHolder {
+            final TextView count;
+
+            ArchivedHolder(View v) {
+                super(v);
+                v.findViewById(R.id.avatar).setVisibility(View.GONE);
+                ImageView icon = v.findViewById(R.id.action_icon);
+                icon.setImageResource(R.drawable.ic_archive);
+                icon.setVisibility(View.VISIBLE);
+                ((TextView) v.findViewById(R.id.name)).setText(R.string.archived_chats);
+                count = v.findViewById(R.id.subtitle);
             }
         }
     }

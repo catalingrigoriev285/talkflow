@@ -360,10 +360,13 @@
     <string name="nearby_permission_hint">Talkflow folosește Bluetooth și Wi‑Fi ca să găsească persoanele din jurul tău. Ești vizibil pentru ceilalți doar cât timp acest ecran e deschis.</string>
     <string name="nearby_allow">Permite</string>
     <string name="nearby_open_settings">Deschide setările</string>
-    <string name="nearby_bluetooth_off">Pornește Bluetooth ca să găsești mai multe persoane în apropiere.</string>
+    <string name="nearby_bluetooth_only">Se caută doar prin Bluetooth. Pornește Wi‑Fi ca să găsești mai multe persoane și să suni fără internet.</string>
+    <string name="nearby_wifi_only">Se caută doar prin Wi‑Fi, adică persoane din aceeași rețea. Pornește Bluetooth ca să găsești mai multe persoane.</string>
+    <string name="nearby_radios_off">Pornește Bluetooth sau Wi‑Fi</string>
+    <string name="nearby_radios_off_hint">Talkflow are nevoie de cel puțin unul dintre ele ca să găsească persoane în apropiere. Căutarea pornește singură când activezi unul.</string>
     <string name="nearby_location_off">Pornește Locația: această versiune de Android are nevoie de ea ca să găsească dispozitive din apropiere.</string>
     <string name="nearby_error">Căutarea nu a putut porni</string>
-    <string name="nearby_error_hint">Verifică dacă Bluetooth și Wi‑Fi sunt pornite, apoi încearcă din nou.</string>
+    <string name="nearby_error_hint">Ceva a oprit căutarea (%1$s). Verifică dacă Bluetooth sau Wi‑Fi este pornit, apoi încearcă din nou.</string>
     <string name="nearby_retry">Încearcă din nou</string>
     <string name="nearby_peer_subtitle">Găsit în apropiere · nume neverificat</string>
     <string name="nearby_message">Mesaj</string>
@@ -371,4 +374,27 @@
     <string name="nearby_no_network_message">Pentru un apel fără internet, cele două telefoane au nevoie de o rețea comună. Conectează-le pe amândouă la același Wi‑Fi sau pornește hotspotul pe un telefon și conectează-l pe celălalt la el, apoi sună din nou.</string>
     <string name="call_nearby_no_network">Nicio rețea comună cu acest telefon</string>
     <string name="call_nearby_lost">Conexiunea din apropiere s-a pierdut</string>
+
+    <!-- Forward, edit -->
+    <string name="action_forward">Redirecționează</string>
+    <string name="action_edit">Editează</string>
+    <string name="forward_to">Redirecționează către…</string>
+    <string name="forwarded">Redirecționat</string>
+    <string name="forwarded_to">Redirecționat către %1$s</string>
+    <string name="edited">editat</string>
+    <string name="edit_message">Editează mesajul</string>
+    <string name="cancel_edit">Anulează editarea</string>
+
+    <!-- Chat list: pin, mute, archive, drafts -->
+    <string name="action_pin">Fixează</string>
+    <string name="action_unpin">Anulează fixarea</string>
+    <string name="action_mute">Dezactivează notificările</string>
+    <string name="action_unmute">Activează notificările</string>
+    <string name="action_archive">Arhivează</string>
+    <string name="action_unarchive">Dezarhivează</string>
+    <string name="archived_chats">Arhivate</string>
+    <string name="back">Înapoi</string>
+    <string name="chat_pinned">Fixată</string>
+    <string name="chat_muted">Fără sunet</string>
+    <string name="draft_prefix">Ciornă:</string>
 </resources>

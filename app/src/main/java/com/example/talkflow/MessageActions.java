@@ -22,7 +22,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 /**
  * Telegram-style long-press on a message: a bar of quick reactions above the bubble (plus
- * "more" for any emoji) and the actions card (Reply, Copy, Save, Delete) below it, over a
+ * "more" for any emoji) and the actions card (Reply, Edit, Forward, Copy, Save, Delete) below it, over a
  * dimmed chat. Both are positioned next to the pressed bubble and kept on screen.
  */
 final class MessageActions {
@@ -37,6 +37,10 @@ final class MessageActions {
 
         void onReply();
 
+        void onEdit();
+
+        void onForward();
+
         void onCopy();
 
         void onSave();
@@ -49,6 +53,8 @@ final class MessageActions {
         boolean outgoing;
         boolean canReact;
         boolean canReply;
+        boolean canEdit;
+        boolean canForward;
         boolean canCopy;
         boolean canSave;
         @Nullable
@@ -105,6 +111,8 @@ final class MessageActions {
         }
 
         bindRow(root, R.id.action_reply, options.canReply, dialog, callback::onReply);
+        bindRow(root, R.id.action_edit, options.canEdit, dialog, callback::onEdit);
+        bindRow(root, R.id.action_forward, options.canForward, dialog, callback::onForward);
         bindRow(root, R.id.action_copy, options.canCopy, dialog, callback::onCopy);
         bindRow(root, R.id.action_save, options.canSave, dialog, callback::onSave);
         bindRow(root, R.id.action_delete, true, dialog, callback::onDelete);

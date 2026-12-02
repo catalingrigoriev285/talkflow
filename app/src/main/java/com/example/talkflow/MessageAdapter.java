@@ -82,6 +82,10 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         /** Call entries: voice or video, and how the call went ({@link CallManager}'s LOG_* values). */
         boolean video;
         String callStatus;
+        /** A copy of a message from another chat. */
+        boolean forwarded;
+        /** The sender changed the text after sending. */
+        boolean edited;
 
         Message(int type) {
             this.type = type;
@@ -268,7 +272,10 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         h.bubble.setOnLongClickListener(longPress);
         h.text.setOnLongClickListener(longPress); // links make the text consume touches
 
-        h.time.setText(m.time);
+        // "edited 12:42": the same label reserves the room after the text.
+        String time = m.edited && !m.deleted ? context.getString(R.string.edited) + " " + m.time : m.time;
+        h.time.setText(time);
+        h.forwarded.setVisibility(m.forwarded && !m.deleted ? View.VISIBLE : View.GONE);
         h.text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp);
         int metaColor = ContextCompat.getColor(context, out ? R.color.tf_bubble_out_meta : R.color.tf_bubble_in_meta);
 
@@ -298,7 +305,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         bindVoice(h, m);
         bindFile(h, m, context);
         bindCall(h, m, context);
-        boolean hasReactions = bindReactions(h, m, context, out);
+        boolean hasReactions = bindReactions(h, m, context, out, time);
 
         if (hasReactions) {
             // The time sits at the end of the reactions row instead of after the text.
@@ -309,7 +316,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         } else {
             h.text.setVisibility(View.VISIBLE);
             // Media without a caption still gets an empty line that holds the time.
-            h.text.setText(withMetaSpace(m.hasText() ? m.text : "", m.time, out && showTicks));
+            h.text.setText(withMetaSpace(m.hasText() ? m.text : "", time, out && showTicks));
         }
         // Over a photo the time gets a dark pill, unless it moved down to the reactions row.
         boolean overlayMeta = noteOnly || (imageOnly && !hasReactions);
@@ -360,7 +367,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
      * Chips for the reactions: one per emoji (with "2" when both chose it), mine highlighted.
      * Returns whether there are any.
      */
-    private boolean bindReactions(Holder h, Message m, Context context, boolean out) {
+    private boolean bindReactions(Holder h, Message m, Context context, boolean out, String time) {
         h.reactionsRow.removeAllViews();
         if (m.reactions.isEmpty()) {
             h.reactionsRow.setVisibility(View.GONE);
@@ -395,6 +402,8 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         }
         // Leave room at the end for the time (and ticks), which overlay the row like on Telegram.
         int end = BaseActivity.dp(context, out && showTicks ? 66 : 46);
+        // A longer label ("edited 12:42") needs the difference on top.
+        if (!time.equals(m.time)) end += (int) (h.time.getPaint().measureText(time) - h.time.getPaint().measureText(m.time));
         h.reactionsRow.setPadding(h.reactionsRow.getPaddingLeft(), h.reactionsRow.getPaddingTop(),
                 end, h.reactionsRow.getPaddingBottom());
         h.reactionsRow.setVisibility(View.VISIBLE);
@@ -712,6 +721,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         final View replyQuote;
         final TextView replyName;
         final TextView replyText;
+        final View forwarded;
         final ImageView image;
         final ImageView imageDownload;
         final View voiceRow;
@@ -753,6 +763,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
             replyQuote = v.findViewById(R.id.reply_quote);
             replyName = v.findViewById(R.id.reply_name);
             replyText = v.findViewById(R.id.reply_text);
+            forwarded = v.findViewById(R.id.forwarded_label);
             image = v.findViewById(R.id.image);
             imageDownload = v.findViewById(R.id.image_download);
             voiceRow = v.findViewById(R.id.voice_row);

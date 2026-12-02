@@ -21,6 +21,7 @@ import android.text.format.DateUtils;
 import android.util.TypedValue;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
+import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -129,6 +130,9 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     private TextView statusView;
     @Nullable
     private Message replyingTo;
+    /** My text message whose new text is being typed in the composer. */
+    @Nullable
+    private Message editing;
     private int keyboardHeight;
 
     private final VoiceRecorder recorder = new VoiceRecorder();
@@ -222,13 +226,20 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             toolbar.getMenu().findItem(R.id.action_call).setVisible(false);
             toolbar.getMenu().findItem(R.id.action_video_call).setVisible(false);
             toolbar.getMenu().findItem(R.id.action_contact_info).setVisible(false);
+            toolbar.getMenu().findItem(R.id.action_mute).setVisible(false);
         }
+        MenuItem mute = toolbar.getMenu().findItem(R.id.action_mute);
+        mute.setTitle(ChatFlags.isMuted(this, chatId) ? R.string.action_unmute : R.string.action_mute);
         toolbar.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
             if (id == R.id.action_contact_info) {
                 openContactInfo();
             } else if (id == R.id.action_clear_chat) {
                 confirmClearChat(this, chatId);
+            } else if (id == R.id.action_mute) {
+                boolean muted = !ChatFlags.isMuted(this, chatId);
+                ChatFlags.setMuted(user.getUid(), chatId, muted);
+                item.setTitle(muted ? R.string.action_unmute : R.string.action_mute);
             } else if (id == R.id.action_call) {
                 CallActivity.startOutgoing(this, chatId, otherName, false);
             } else if (id == R.id.action_video_call) {
@@ -294,7 +305,17 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         input.setOnClickListener(v -> hideEmojiPanel(false));
         findViewById(R.id.attach_button).setOnClickListener(v -> showAttachSheet());
         cameraButton.setOnClickListener(v -> openCamera());
-        findViewById(R.id.reply_bar_close).setOnClickListener(v -> cancelReply());
+        findViewById(R.id.reply_bar_close).setOnClickListener(v -> {
+            if (editing != null) cancelEdit();
+            else cancelReply();
+        });
+        if (savedInstanceState == null) {
+            String draft = Drafts.get(this, chatId);
+            if (!draft.isEmpty()) {
+                input.setText(draft);
+                input.setSelection(draft.length());
+            }
+        }
 
         closeEmojiPanel = new OnBackPressedCallback(false) {
             @Override
@@ -404,6 +425,14 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             bindHeader();
         });
         handler.post(headerRefresh);
+    }
+
+    @Override
+    protected void onPause() {
+        // Saved here, not in onStop: the chat list is already drawn again by then. An unfinished
+        // edit isn't a draft, its text belongs to a message that is already sent.
+        if (input != null && editing == null) Drafts.set(this, chatId, input.getText().toString());
+        super.onPause();
     }
 
     @Override
@@ -552,6 +581,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         }
         m.callStatus = doc.getString("callStatus");
         m.video = Boolean.TRUE.equals(doc.getBoolean("video"));
+        m.forwarded = Boolean.TRUE.equals(doc.getBoolean("forwarded"));
+        m.edited = Boolean.TRUE.equals(doc.getBoolean("edited"));
         Map<String, Object> reply = (Map<String, Object>) doc.get("replyTo");
         if (reply != null && reply.get("id") != null) {
             m.replyId = String.valueOf(reply.get("id"));
@@ -861,6 +892,10 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     }
 
     private void sendText(String text) {
+        if (editing != null) {
+            saveEdit(editing, text);
+            return;
+        }
         Map<String, Object> fields = new HashMap<>();
         fields.put("type", Message.TEXT);
         fields.put("text", text);
@@ -869,10 +904,28 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     }
 
     /**
+     * Replaces the text of my message and marks it edited. The chat preview follows when it
+     * is the latest message; the time and unread counter don't, so nobody is notified again.
+     */
+    private void saveEdit(Message m, String text) {
+        cancelEdit();
+        if (text.equals(m.text)) return;
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("text", text);
+        updates.put("edited", true);
+        WriteBatch batch = db.batch();
+        batch.update(chatRef.collection(MESSAGES).document(m.id), updates);
+        if (m.id.equals(lastMessageId)) batch.update(chatRef, "lastMessage", text);
+        batch.commit().addOnFailureListener(e ->
+                Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+    }
+
+    /**
      * Writes the message (and its media bytes, if any) and updates the chat preview in one
      * batch. The message shows up instantly from the local cache and syncs when online.
      */
     private void commit(Map<String, Object> fields, String preview, @Nullable byte[] media) {
+        if (editing != null) cancelEdit(); // a photo or recording sent while editing
         Map<String, Object> reply = null;
         if (replyingTo != null) {
             reply = new HashMap<>();
@@ -889,8 +942,25 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     /** Copies a message (and its media) into my Saved Messages. */
     private void saveToSavedMessages(Message m) {
         String me = user.getUid();
-        DocumentReference savedRef = db.collection(CHATS).document(chatIdFor(me, me));
+        copyTo(m, chatIdFor(me, me), me, false,
+                () -> Toast.makeText(this, R.string.saved_to_saved_messages, Toast.LENGTH_SHORT).show());
+    }
+
+    /** Lets me pick a chat and sends a copy of the message there, marked as forwarded. */
+    private void forward(Message m) {
+        ForwardSheet.show(this, user.getUid(), chat -> copyTo(m, chat.id, chat.otherUid, true,
+                () -> Toast.makeText(this, getString(R.string.forwarded_to, chat.name), Toast.LENGTH_SHORT).show()));
+    }
+
+    /**
+     * Sends a copy of a message to another chat. Media is uploaded again, because the bytes
+     * of a chat can only be read by its members.
+     */
+    private void copyTo(Message m, String targetChatId, String targetUid, boolean forwarded, Runnable done) {
+        String me = user.getUid();
+        DocumentReference targetRef = db.collection(CHATS).document(targetChatId);
         Map<String, Object> fields = new HashMap<>();
+        if (forwarded) fields.put("forwarded", true);
         fields.put("type", m.kind);
         fields.put("text", m.hasText() ? m.text : "");
         if (m.width > 0) fields.put("width", m.width);
@@ -900,9 +970,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         if (m.fileSize > 0) fields.put("fileSize", m.fileSize);
         if (m.mimeType != null) fields.put("mimeType", m.mimeType);
         String preview = snippet(m);
-        Runnable done = () -> Toast.makeText(this, R.string.saved_to_saved_messages, Toast.LENGTH_SHORT).show();
         if (m.mediaId == null) {
-            MessageSender.send(this, savedRef, me, me, fields, preview, null, null);
+            MessageSender.send(this, targetRef, me, targetUid, fields, preview, null, null);
             done.run();
             return;
         }
@@ -912,7 +981,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
                 Toast.makeText(this, R.string.error_file, Toast.LENGTH_LONG).show();
                 return;
             }
-            MessageSender.send(this, savedRef, me, me, fields, preview, bytes, null);
+            MessageSender.send(this, targetRef, me, targetUid, fields, preview, bytes, null);
             done.run();
         });
     }
@@ -1107,6 +1176,9 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         options.outgoing = m.type == Message.OUT;
         options.canReact = !m.deleted && m.id != null;
         options.canReply = !m.deleted && !call;
+        options.canEdit = options.outgoing && !m.deleted && m.id != null
+                && Message.TEXT.equals(m.kind) && m.status != Message.PENDING;
+        options.canForward = !m.deleted && !call;
         options.canCopy = !m.deleted && m.hasText();
         options.canSave = !m.deleted && !saved && !call;
         options.myReaction = m.reactions.get(user.getUid());
@@ -1120,6 +1192,16 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             @Override
             public void onReply() {
                 startReply(m);
+            }
+
+            @Override
+            public void onEdit() {
+                startEdit(m);
+            }
+
+            @Override
+            public void onForward() {
+                forward(m);
             }
 
             @Override
@@ -1179,6 +1261,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
 
     private void startReply(Message m) {
         if (m.deleted || m.id == null) return;
+        if (editing != null) cancelEdit();
         replyingTo = m;
         findViewById(R.id.reply_bar).setVisibility(View.VISIBLE);
         ((TextView) findViewById(R.id.reply_bar_name)).setText(user.getUid().equals(m.senderId)
@@ -1193,6 +1276,33 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     private void cancelReply() {
         replyingTo = null;
         findViewById(R.id.reply_bar).setVisibility(View.GONE);
+    }
+
+    /** Puts my message's text in the composer; the send button then saves it instead of sending. */
+    private void startEdit(Message m) {
+        if (m.deleted || m.id == null) return;
+        cancelReply();
+        if (editing == null) Drafts.set(this, chatId, input.getText().toString()); // comes back afterwards
+        editing = m;
+        findViewById(R.id.reply_bar).setVisibility(View.VISIBLE);
+        ((TextView) findViewById(R.id.reply_bar_name)).setText(R.string.edit_message);
+        ((TextView) findViewById(R.id.reply_bar_text)).setText(snippet(m));
+        findViewById(R.id.reply_bar_close).setContentDescription(getString(R.string.cancel_edit));
+        input.setText(m.text);
+        input.setSelection(input.length());
+        input.requestFocus();
+        if (emojiPanel.getVisibility() != View.VISIBLE) {
+            WindowCompat.getInsetsController(getWindow(), input).show(WindowInsetsCompat.Type.ime());
+        }
+    }
+
+    private void cancelEdit() {
+        editing = null;
+        findViewById(R.id.reply_bar).setVisibility(View.GONE);
+        findViewById(R.id.reply_bar_close).setContentDescription(getString(R.string.cancel_reply));
+        String draft = Drafts.get(this, chatId);
+        input.setText(draft);
+        input.setSelection(input.length());
     }
 
     private void confirmDelete(Message m) {
@@ -1218,7 +1328,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         updates.put("deleted", true);
         updates.put("text", "");
         for (String field : new String[]{"mediaId", "replyTo", "width", "height", "durationMs",
-                "fileName", "fileSize", "mimeType", "callId", "video", "callStatus", "mediaParts", "reactions"}) {
+                "fileName", "fileSize", "mimeType", "callId", "video", "callStatus", "mediaParts", "reactions", "edited", "forwarded"}) {
             updates.put(field, FieldValue.delete());
         }
         WriteBatch batch = db.batch();

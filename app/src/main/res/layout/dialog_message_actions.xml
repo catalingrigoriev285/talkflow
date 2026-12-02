@@ -43,6 +43,18 @@
             app:drawableStartCompat="@drawable/ic_reply" />
 
         <TextView
+            android:id="@+id/action_edit"
+            style="@style/Talkflow.ActionRow"
+            android:text="@string/action_edit"
+            app:drawableStartCompat="@drawable/ic_edit" />
+
+        <TextView
+            android:id="@+id/action_forward"
+            style="@style/Talkflow.ActionRow"
+            android:text="@string/action_forward"
+            app:drawableStartCompat="@drawable/ic_forward" />
+
+        <TextView
             android:id="@+id/action_copy"
             style="@style/Talkflow.ActionRow"
             android:text="@string/action_copy"
