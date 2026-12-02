@@ -110,7 +110,7 @@ Long-press opens `MessageActions` (a dimmed dialog: quick-reaction bar above the
 
 ### Video circles
 
-Telegram-style round video messages (`type: "video_note"`, ≤30 s). With an empty composer a short tap on the record button switches mic ↔ camera (saved per device), holding records; slide left cancels, slide up locks (then the send button sends). `VideoNoteRecorder` uses CameraX (front camera, SD at ~300 kbps, persistent recording so the camera can flip mid-recording); the overlay in `activity_chat.xml` shows a round `PreviewView` with a progress ring. In the chat, `MessageAdapter` shows a round thumbnail (`MediaRepository.loadVideoFrame`) and `VideoNotePlayer` plays one circle at a time into the row's `TextureView`, centre-cropped.
+Telegram-style round video messages (`type: "video_note"`, ≤30 s). With an empty composer a short tap on the record button switches mic ↔ camera (saved per device), holding records; slide left cancels, slide up locks (then the send button sends). `VideoNoteRecorder` uses CameraX (front camera, SD at ~300 kbps, persistent recording so the camera can flip mid-recording); the overlay in `activity_chat.xml` shows a round `PreviewView` with a progress ring. In the chat, `MessageAdapter` shows a round thumbnail (`MediaRepository.loadVideoFrame`) and `VideoNotePlayer` plays one circle at a time into the row's `TextureView`, centre-cropped. Like Telegram, the current circle (playing or paused) animates up to nearly the column width (`MessageAdapter.sizeVideoNote`) and shrinks back when it ends or the chat closes; play/pause therefore uses the `PAYLOAD_VIDEO_NOTE` partial rebind so the row (and its animation) is kept.
 
 ### Presence and typing
 

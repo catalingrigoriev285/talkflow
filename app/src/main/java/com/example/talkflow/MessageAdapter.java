@@ -1,5 +1,8 @@
 package com.example.talkflow;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -24,6 +27,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.widget.ImageViewCompat;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.List;
@@ -504,6 +508,7 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         boolean current = VideoNotePlayer.isCurrent(m.mediaId);
         boolean playing = VideoNotePlayer.isPlaying(m.mediaId);
         h.videoNoteTexture.setVisibility(current ? View.VISIBLE : View.GONE);
+        sizeVideoNote(h, m.mediaId, current);
         if (current) {
             VideoNotePlayer.attach(h.videoNoteTexture);
         } else {
@@ -516,6 +521,59 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         h.videoNotePlay.setVisibility(playing ? View.GONE : View.VISIBLE);
         h.videoNoteDuration.setText(MediaRepository.formatDuration(
                 current ? Math.max(0, m.durationMs - position) : m.durationMs));
+    }
+
+    /**
+     * Like Telegram, the circle grows while it is the current one (playing or paused) and shrinks
+     * back when it ends. A row rebound to another message snaps to its size instead of animating.
+     */
+    private void sizeVideoNote(Holder h, String mediaId, boolean big) {
+        Context context = h.itemView.getContext();
+        int small = context.getResources().getDimensionPixelSize(R.dimen.video_note_size);
+        int target = big ? bigVideoNoteSize(context, small) : small;
+        boolean sameMessage = mediaId.equals(h.videoNoteSizedFor);
+        h.videoNoteSizedFor = mediaId;
+        if (h.videoNoteResize != null) {
+            if (sameMessage && h.videoNoteTarget == target) return; // already heading there
+            Animator running = h.videoNoteResize;
+            h.videoNoteResize = null;
+            running.cancel();
+        }
+        h.videoNoteTarget = target;
+        int from = h.videoNote.getLayoutParams().width;
+        if (from == target) return;
+        if (!sameMessage || !h.itemView.isAttachedToWindow()) {
+            setVideoNoteSize(h, target);
+            return;
+        }
+        ValueAnimator resize = ValueAnimator.ofInt(from, target);
+        resize.setDuration(220);
+        resize.setInterpolator(new FastOutSlowInInterpolator());
+        resize.addUpdateListener(a -> setVideoNoteSize(h, (int) a.getAnimatedValue()));
+        resize.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (h.videoNoteResize == animation) h.videoNoteResize = null;
+            }
+        });
+        h.videoNoteResize = resize;
+        resize.start();
+    }
+
+    /** Almost the width of the message column, but never taller than about half the screen. */
+    private static int bigVideoNoteSize(Context context, int small) {
+        android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int byWidth = dm.widthPixels - BaseActivity.dp(context, 80); // row + bubble paddings
+        int byHeight = (int) (dm.heightPixels * 0.55f);
+        return Math.max(small, Math.min(byWidth, byHeight));
+    }
+
+    private static void setVideoNoteSize(Holder h, int size) {
+        ViewGroup.LayoutParams lp = h.videoNote.getLayoutParams();
+        lp.width = size;
+        lp.height = size;
+        h.videoNote.setLayoutParams(lp);
+        h.videoNoteProgress.setIndicatorSize(size);
     }
 
     /** "Voice call · 2:31", "Missed video call · Tap to call back", "Voice call · No answer"… */
@@ -630,6 +688,12 @@ final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> {
         final com.google.android.material.progressindicator.CircularProgressIndicator videoNoteProgress;
         final ImageView videoNotePlay;
         final TextView videoNoteDuration;
+        /** The message the circle's current size belongs to, and the size it is animating to. */
+        @Nullable
+        String videoNoteSizedFor;
+        int videoNoteTarget;
+        @Nullable
+        Animator videoNoteResize;
         final ImageView callIcon;
         final ImageView callDirection;
         final TextView callTitle;

@@ -417,8 +417,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         clearTyping();
         VoicePlayer.setListener(null);
         VoicePlayer.release();
+        stopVideoNotePlayback(); // the enlarged circle shrinks back
         VideoNotePlayer.setListener(null);
-        VideoNotePlayer.release();
         super.onStop();
     }
 
@@ -1306,9 +1306,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             String previous = VideoNotePlayer.currentId();
             VideoNotePlayer.toggle(m.mediaId, MediaRepository.cacheFile(this, m.mediaId));
             if (previous != null && !previous.equals(m.mediaId)) onVideoNoteChanged(previous);
-            // Full rebind: the row switches from its thumbnail to the live video.
-            int index = adapter.indexOfMedia(m.mediaId);
-            if (index >= 0) adapter.notifyItemChanged(index);
+            // Partial rebind keeps the same row, so the circle can animate to its big size.
+            onVideoNoteChanged(m.mediaId);
         });
     }
 
