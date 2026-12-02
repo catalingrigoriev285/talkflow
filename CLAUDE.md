@@ -38,6 +38,22 @@ Build setup: AGP 9.x with version catalog (`gradle/libs.versions.toml`), `compil
 
 Plain Activities, no ViewModel/DI/Fragments. Each screen talks to Firebase directly via `FirebaseFirestore.getInstance()` and real-time `addSnapshotListener`s.
 
+Classes are grouped into packages by feature. A member used from another package must be `public`; keep everything else package-private.
+
+| Package | Contents |
+| --- | --- |
+| (root) | `TalkflowApp`, `MainActivity` (splash), `BaseActivity` |
+| `auth` | `LoginActivity`, `RegisterActivity`, `GoogleSignIn` |
+| `chat` | `ChatListActivity`, `ChatActivity`, `MessageAdapter`, `MessageActions`, `MessageSender`, `ForwardSheet`, `Drafts`, `ChatFlags`, `ChatStats`, `ImageViewerActivity` |
+| `media` | `MediaRepository`, `AvatarLoader`, `VoiceRecorder`, `VoicePlayer`, `VideoNoteRecorder`, `VideoNotePlayer` |
+| `call` | `CallActivity`, `CallsActivity`, `CallManager`, `CallSession`, `CallService`, `CallSignaling`, `FirestoreSignaling`, `CallActionReceiver` |
+| `nearby` | `NearbyActivity`, `NearbyLink`, `NearbySignaling`, `RadarView`, `ShakeDetector` |
+| `notifications` | `MessageNotifier`, `MessageCheckWorker`, `MessageSyncService`, `TalkflowMessagingService`, `BootReceiver` |
+| `profile` | `Profiles`, `Status`, `Presence`, `Phones`, `PhoneInput`, `ContactsActivity`, `ContactInfoActivity` |
+| `settings` | `SettingsActivity`, the notification / privacy / chat / data settings screens, `StorageUsageActivity`, `StorageCache`, `StorageBarView` |
+
+Resources are not grouped: everything stays in the single `app/src/main/res` (per-feature resource directories were tried and reverted). Classes in a sub-package import `com.example.talkflow.R`.
+
 - `BaseActivity` is the shared base for all screens except the splash `MainActivity`. It holds collection-name constants, the Firestore schema (documented in its class Javadoc), `requireUser()` (redirects to login if signed out), `ensureProfile()` (repairs/creates `users/{uid}`), edge-to-edge inset handling (`setupEdgeToEdge`), error-message mapping (`authErrorMessage`), and initials-avatar helpers reused by notifications.
 - `BaseActivity` also holds the shared new-chat-by-email dialog (`showNewChatDialog`), `openChat`, `inviteFriends`, `otherMember`, and an `onKeyboardInsets` hook (used for the emoji panel height).
 - Flow: `MainActivity` (splash) → `LoginActivity`/`RegisterActivity` → `ChatListActivity` → `ChatActivity` → `ContactInfoActivity`; `ChatActivity`/`ContactInfoActivity` → `CallActivity` (voice/video calls, see "Calls"); `ChatListActivity` → `ContactsActivity` (FAB and drawer), `CallsActivity` (drawer → Calls) and `NearbyActivity` (drawer → Nearby, see "Nearby"); `SettingsActivity` (profile editing) → `NotificationSettingsActivity`, `DataStorageActivity` → `StorageUsageActivity`; `ImageViewerActivity` for full-screen photos. Post-auth transitions use `openClearingTask()` to reset the back stack.

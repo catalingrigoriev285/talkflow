@@ -21,6 +21,10 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import com.example.talkflow.auth.LoginActivity;
+import com.example.talkflow.chat.ChatActivity;
+import com.example.talkflow.profile.Profiles;
+
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -76,9 +80,9 @@ import java.util.Map;
  */
 public abstract class BaseActivity extends AppCompatActivity {
 
-    static final String USERS = "users";
-    static final String CHATS = "chats";
-    static final String MESSAGES = "messages";
+    public static final String USERS = "users";
+    public static final String CHATS = "chats";
+    public static final String MESSAGES = "messages";
 
     /** Telegram's classic avatar palette. */
     private static final int[] AVATAR_COLORS = {
@@ -172,7 +176,7 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     /** Opens a screen as the only one in the back stack (after login, register or logout). */
-    protected void openClearingTask(Class<?> activity) {
+    public void openClearingTask(Class<?> activity) {
         Intent intent = new Intent(this, activity);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
@@ -180,18 +184,18 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     /** One chat per pair of users: the id is both uids sorted and joined with "_". */
-    static String chatIdFor(String uidA, String uidB) {
+    public static String chatIdFor(String uidA, String uidB) {
         List<String> members = membersFor(uidA, uidB);
         return members.get(0) + "_" + members.get(1);
     }
 
     /** Chat members, always sorted so security rules can match them against the chat id. */
-    static List<String> membersFor(String uidA, String uidB) {
+    public static List<String> membersFor(String uidA, String uidB) {
         return uidA.compareTo(uidB) < 0 ? Arrays.asList(uidA, uidB) : Arrays.asList(uidB, uidA);
     }
 
     /** Turns Firebase errors into short messages for the user. */
-    static String authErrorMessage(Context context, Exception e) {
+    public static String authErrorMessage(Context context, Exception e) {
         if (e instanceof FirebaseNetworkException) {
             return context.getString(R.string.error_network);
         } else if (e instanceof FirebaseAuthUserCollisionException) {
@@ -212,7 +216,7 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     /** Chat list style: "14:05" today, "Yesterday", "Mon" this week, "12.11.26" otherwise. */
-    static String formatChatTime(Context context, @Nullable Date date) {
+    public static String formatChatTime(Context context, @Nullable Date date) {
         if (date == null) return "";
         long millis = date.getTime();
         long age = System.currentTimeMillis() - millis;
@@ -229,7 +233,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         return new SimpleDateFormat(pattern, appLocale(context)).format(date);
     }
 
-    static boolean isYesterday(long millis) {
+    public static boolean isYesterday(long millis) {
         return DateUtils.isToday(millis + DateUtils.DAY_IN_MILLIS);
     }
 
@@ -326,7 +330,7 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     /** The name other people see for me: the profile name kept in Firebase Auth, or the email. */
-    static String myName(FirebaseUser me) {
+    public static String myName(FirebaseUser me) {
         String name = me.getDisplayName();
         return TextUtils.isEmpty(name) ? String.valueOf(me.getEmail()) : name;
     }
@@ -347,7 +351,7 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     /** Saved Messages is a chat with yourself: chat id "uid_uid". */
-    static boolean isSavedChat(String chatId, String myUid) {
+    public static boolean isSavedChat(String chatId, String myUid) {
         return otherMember(chatId, myUid).equals(myUid);
     }
 
@@ -366,28 +370,28 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     /** The language the screens are shown in (follows the app language setting). */
-    static Locale appLocale(Context context) {
+    public static Locale appLocale(Context context) {
         return context.getResources().getConfiguration().getLocales().get(0);
     }
 
     /** The other member of a two-person chat id ("uidA_uidB"). */
-    static String otherMember(String chatId, String myUid) {
+    public static String otherMember(String chatId, String myUid) {
         String[] uids = chatId.split("_");
         if (uids.length != 2) return myUid;
         return uids[0].equals(myUid) ? uids[1] : uids[0];
     }
 
-    static int dp(Context context, float value) {
+    public static int dp(Context context, float value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
     /** Shows the user's initials on a circle colored consistently from their name. */
-    static void bindAvatar(TextView view, String name) {
+    public static void bindAvatar(TextView view, String name) {
         view.setText(initials(name));
         view.setBackgroundTintList(ColorStateList.valueOf(avatarColor(name)));
     }
 
-    static String initials(String name) {
+    public static String initials(String name) {
         String[] parts = name.trim().split("\\s+");
         if (parts.length == 0 || parts[0].isEmpty()) return "?";
         StringBuilder sb = new StringBuilder();
@@ -396,7 +400,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         return sb.toString().toUpperCase(Locale.getDefault());
     }
 
-    static int avatarColor(String name) {
+    public static int avatarColor(String name) {
         return AVATAR_COLORS[Math.abs(name.hashCode() % AVATAR_COLORS.length)];
     }
 }

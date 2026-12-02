@@ -7,7 +7,7 @@
     android:layout_height="match_parent"
     android:background="@color/tf_section_gap"
     android:orientation="vertical"
-    tools:context=".NotificationSettingsActivity">
+    tools:context=".settings.NotificationSettingsActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar"

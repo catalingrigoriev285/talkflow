@@ -76,67 +76,67 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".LoginActivity"
+            android:name=".auth.LoginActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".RegisterActivity"
+            android:name=".auth.RegisterActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".ChatListActivity"
+            android:name=".chat.ChatListActivity"
             android:exported="false" />
         <activity
-            android:name=".ChatActivity"
+            android:name=".chat.ChatActivity"
             android:exported="false"
-            android:parentActivityName=".ChatListActivity"
+            android:parentActivityName=".chat.ChatListActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".SettingsActivity"
+            android:name=".settings.SettingsActivity"
             android:exported="false"
-            android:parentActivityName=".ChatListActivity" />
+            android:parentActivityName=".chat.ChatListActivity" />
         <activity
-            android:name=".NotificationSettingsActivity"
+            android:name=".settings.NotificationSettingsActivity"
             android:exported="false"
-            android:parentActivityName=".SettingsActivity" />
+            android:parentActivityName=".settings.SettingsActivity" />
 
         <activity
-            android:name=".PrivacySettingsActivity"
+            android:name=".settings.PrivacySettingsActivity"
             android:exported="false"
-            android:parentActivityName=".SettingsActivity" />
+            android:parentActivityName=".settings.SettingsActivity" />
         <activity
-            android:name=".ChatSettingsActivity"
+            android:name=".settings.ChatSettingsActivity"
             android:exported="false"
-            android:parentActivityName=".SettingsActivity" />
+            android:parentActivityName=".settings.SettingsActivity" />
         <activity
-            android:name=".ContactsActivity"
+            android:name=".profile.ContactsActivity"
             android:exported="false"
-            android:parentActivityName=".ChatListActivity" />
+            android:parentActivityName=".chat.ChatListActivity" />
         <activity
-            android:name=".CallsActivity"
+            android:name=".call.CallsActivity"
             android:exported="false"
-            android:parentActivityName=".ChatListActivity" />
+            android:parentActivityName=".chat.ChatListActivity" />
         <activity
-            android:name=".NearbyActivity"
+            android:name=".nearby.NearbyActivity"
             android:exported="false"
-            android:parentActivityName=".ChatListActivity" />
+            android:parentActivityName=".chat.ChatListActivity" />
         <activity
-            android:name=".DataStorageActivity"
+            android:name=".settings.DataStorageActivity"
             android:exported="false"
-            android:parentActivityName=".SettingsActivity" />
+            android:parentActivityName=".settings.SettingsActivity" />
         <activity
-            android:name=".StorageUsageActivity"
+            android:name=".settings.StorageUsageActivity"
             android:exported="false"
-            android:parentActivityName=".DataStorageActivity" />
+            android:parentActivityName=".settings.DataStorageActivity" />
         <activity
-            android:name=".ContactInfoActivity"
+            android:name=".profile.ContactInfoActivity"
             android:exported="false"
-            android:parentActivityName=".ChatActivity" />
+            android:parentActivityName=".chat.ChatActivity" />
         <activity
-            android:name=".ImageViewerActivity"
+            android:name=".chat.ImageViewerActivity"
             android:exported="false" />
         <activity
-            android:name=".CallActivity"
+            android:name=".call.CallActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:launchMode="singleTop"
@@ -156,22 +156,22 @@
 
         <!-- Instant notifications: keeps the Firestore listener alive (free plan has no push). -->
         <service
-            android:name=".MessageSyncService"
+            android:name=".notifications.MessageSyncService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />
 
         <!-- Keeps microphone and camera running while a call is in the background. -->
         <service
-            android:name=".CallService"
+            android:name=".call.CallService"
             android:exported="false"
             android:foregroundServiceType="microphone|camera" />
 
         <receiver
-            android:name=".CallActionReceiver"
+            android:name=".call.CallActionReceiver"
             android:exported="false" />
 
         <receiver
-            android:name=".BootReceiver"
+            android:name=".notifications.BootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -180,7 +180,7 @@
         </receiver>
 
         <service
-            android:name=".TalkflowMessagingService"
+            android:name=".notifications.TalkflowMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />

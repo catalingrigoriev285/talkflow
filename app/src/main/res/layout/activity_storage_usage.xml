@@ -8,7 +8,7 @@
     android:layout_height="match_parent"
     android:background="@color/tf_background"
     android:orientation="vertical"
-    tools:context=".StorageUsageActivity">
+    tools:context=".settings.StorageUsageActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar"
@@ -61,7 +61,7 @@
                 android:textSize="14sp"
                 tools:text="Talkflow uses 0.3% of your device storage." />
 
-            <com.example.talkflow.StorageBarView
+            <com.example.talkflow.settings.StorageBarView
                 android:id="@+id/bar"
                 android:layout_width="match_parent"
                 android:layout_height="12dp"

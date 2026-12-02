@@ -11,6 +11,9 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.talkflow.auth.LoginActivity;
+import com.example.talkflow.chat.ChatListActivity;
+
 import com.google.firebase.auth.FirebaseAuth;
 
 /** Splash screen: shows the app name briefly, then opens the chats (signed in) or login. */

@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:background="@color/tf_background"
     android:orientation="vertical"
-    tools:context=".NearbyActivity">
+    tools:context=".nearby.NearbyActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar"
@@ -32,7 +32,7 @@
         android:layout_weight="1"
         android:clipChildren="false">
 
-        <com.example.talkflow.RadarView
+        <com.example.talkflow.nearby.RadarView
             android:id="@+id/radar"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />

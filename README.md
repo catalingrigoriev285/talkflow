@@ -119,7 +119,8 @@ The test folders contain only the generated examples so far.
 ## Project layout
 
 ```
-app/src/main/java/com/example/talkflow/   All Android code (activities, helpers, services)
+app/src/main/java/com/example/talkflow/   Android code: the app class, splash and BaseActivity, plus one package per feature
+    auth/  chat/  media/  call/  nearby/  notifications/  profile/  settings/
 app/src/main/res/                         Layouts, drawables, strings (values/ and values-ro/), night colors
 app/src/main/keepRules/                   R8 keep rules for release builds
 firestore.rules                           Firestore security rules

@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:background="@color/tf_background"
     android:orientation="vertical"
-    tools:context=".ContactsActivity">
+    tools:context=".profile.ContactsActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar"

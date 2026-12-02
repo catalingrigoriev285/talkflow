@@ -7,7 +7,7 @@
     android:layout_height="match_parent"
     android:background="@color/tf_background"
     android:orientation="vertical"
-    tools:context=".CallsActivity">
+    tools:context=".call.CallsActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar"

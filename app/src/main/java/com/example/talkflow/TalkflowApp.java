@@ -7,6 +7,14 @@ import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ProcessLifecycleOwner;
 
+import com.example.talkflow.notifications.MessageCheckWorker;
+import com.example.talkflow.notifications.MessageNotifier;
+import com.example.talkflow.notifications.MessageSyncService;
+import com.example.talkflow.profile.Phones;
+import com.example.talkflow.profile.Presence;
+import com.example.talkflow.settings.SettingsActivity;
+import com.example.talkflow.settings.StorageCache;
+
 /**
  * App-wide setup. Without Cloud Functions (free Spark plan) the app delivers its own
  * notifications: {@link MessageNotifier} watches the chats while the process lives,

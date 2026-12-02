@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/tf_background"
-    tools:context=".LoginActivity">
+    tools:context=".auth.LoginActivity">
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scroll"

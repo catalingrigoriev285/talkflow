@@ -9,7 +9,7 @@
     android:layout_height="match_parent"
     android:background="@color/tf_call_background"
     tools:ignore="Overdraw"
-    tools:context=".CallActivity">
+    tools:context=".call.CallActivity">
 
     <org.webrtc.SurfaceViewRenderer
         android:id="@+id/big_video"
