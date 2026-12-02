@@ -397,4 +397,39 @@
     <string name="chat_pinned">Fixată</string>
     <string name="chat_muted">Fără sunet</string>
     <string name="draft_prefix">Ciornă:</string>
+
+    <!-- Status (mood) -->
+    <string name="label_status">Status</string>
+    <string name="status_placeholder">Setează un status</string>
+    <string name="edit_status">Statusul tău</string>
+    <string name="status_hint">Ce faci acum?</string>
+    <string name="status_emoji">Alege un emoji</string>
+    <string name="status_for_1h">Pentru 1 oră</string>
+    <string name="status_for_4h">Pentru 4 ore</string>
+    <string name="status_today">Până la sfârșitul zilei</string>
+    <string name="status_keep">Până îl șterg eu</string>
+    <string name="status_clear">Șterge statusul</string>
+
+    <!-- Live typing preview -->
+    <string name="privacy_section_typing">Tastare</string>
+    <string name="privacy_share_typing">Arată ce scriu</string>
+    <string name="privacy_share_typing_hint">Cealaltă persoană vede mesajul pe măsură ce îl scrii, înainte să îl trimiți. Este dezactivat până îl pornești, iar ea alege separat dacă tu îl vezi pe al ei.</string>
+
+    <!-- Streaks and stats -->
+    <string name="stats_title">Statistici</string>
+    <plurals name="stat_streak">
+        <item quantity="one">🔥 %d zi la rând</item>
+        <item quantity="few">🔥 %d zile la rând</item>
+        <item quantity="other">🔥 %d de zile la rând</item>
+    </plurals>
+    <string name="stat_since">Vorbiți din %1$s</string>
+    <string name="stat_messages">Mesaje: tu %1$d · %3$s %2$d</string>
+    <string name="stat_media">Poze: %1$d · Mesaje vocale: %2$d · Apeluri: %3$d</string>
+    <string name="stat_emoji">Cele mai folosite recent: %1$s</string>
+
+    <!-- Shake to connect -->
+    <string name="nearby_shake_hint">Scuturați ambele telefoane în același timp ca să deschideți o conversație.</string>
+    <string name="nearby_shake_waiting">Scutură! Se așteaptă celălalt telefon…</string>
+    <string name="nearby_shake_none">Nimeni altcineva nu și-a scuturat telefonul</string>
+    <string name="nearby_shake_matched">Conectat cu %1$s</string>
 </resources>

@@ -22,14 +22,14 @@ service cloud.firestore {
 
     // Public profiles: readable one at a time by any signed-in user, never listed or queried
     // (so nobody can dump all accounts). People are found through usernames/ and lookups/.
-    // Fields: name, username, bio, photoVersion, online, lastSeen, createdAt, privacy, and
+    // Fields: name, username, bio, status, photoVersion, online, lastSeen, createdAt, privacy, and
     // email / phone only while the owner shows them (Privacy settings).
     match /users/{uid} {
       // Fields the app writes. Older profiles may still hold other fields, so on update only
       // the changed keys are checked.
       function profileKeys() {
         return ['name', 'username', 'bio', 'photoVersion', 'online', 'lastSeen', 'createdAt',
-                'privacy', 'email', 'phone'];
+                'privacy', 'email', 'phone', 'status'];
       }
       function validKeys() {
         return resource == null
@@ -41,6 +41,11 @@ service cloud.firestore {
           && (!('name' in d) || (d.name is string && d.name.size() <= 128))
           && (!('bio' in d) || (d.bio is string && d.bio.size() <= 280))
           && (!('phone' in d) || (d.phone is string && d.phone.size() <= 32))
+          // The mood: an emoji, a few words and when it stops showing.
+          && (!('status' in d) || (d.status is map
+              && d.status.keys().hasOnly(['emoji', 'text', 'until'])
+              && d.status.get('emoji', '') is string && d.status.get('emoji', '').size() <= 16
+              && d.status.get('text', '') is string && d.status.get('text', '').size() <= 60))
           // The email, when shown, must be the account's own sign-in email.
           && (!('email' in d) || d.email == request.auth.token.email.lower())
           // A username must be one this account claimed in usernames/ (checked only when it changes).
@@ -107,8 +112,9 @@ service cloud.firestore {
       allow create: if isChatMember(chatId)
         && request.resource.data.members.size() == 2
         && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1];
-      // Members may change previews, counters, names, typing, delivered, clearedAt, the ring
-      // marker of a call in progress (call) and the latest reaction (reaction).
+      // Members may change previews, counters, names, typing, typingText (the live typing
+      // preview), delivered, clearedAt, streak, the ring marker of a call in progress (call)
+      // and the latest reaction (reaction).
       allow update: if isChatMember(chatId)
         && request.resource.data.members == resource.data.members;
       allow delete: if false;

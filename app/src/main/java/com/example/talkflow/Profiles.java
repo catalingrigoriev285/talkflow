@@ -59,6 +59,8 @@ final class Profiles {
         String phone = EVERYBODY;
         boolean findByEmail = true;
         boolean findByPhone = true;
+        /** Live typing preview: the other person sees my text while I write it. Off unless turned on. */
+        boolean shareTyping;
 
         @SuppressWarnings("unchecked")
         static Privacy from(@Nullable DocumentSnapshot userDoc) {
@@ -70,6 +72,7 @@ final class Profiles {
             if (map.get("phone") instanceof String) p.phone = (String) map.get("phone");
             if (map.get("findByEmail") instanceof Boolean) p.findByEmail = (Boolean) map.get("findByEmail");
             if (map.get("findByPhone") instanceof Boolean) p.findByPhone = (Boolean) map.get("findByPhone");
+            if (map.get("shareTyping") instanceof Boolean) p.shareTyping = (Boolean) map.get("shareTyping");
             return p;
         }
 
@@ -79,6 +82,7 @@ final class Profiles {
             map.put("phone", phone);
             map.put("findByEmail", findByEmail);
             map.put("findByPhone", findByPhone);
+            map.put("shareTyping", shareTyping);
             return map;
         }
     }

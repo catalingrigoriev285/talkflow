@@ -84,7 +84,24 @@ final class NearbyLink {
     /** Lets the last message (e.g. "ended") out before the link closes. */
     private static final long RELEASE_DELAY_MS = 1_500;
 
+    /** Shake to connect: told to every phone on the radar, and the answer of one that shook too. */
+    private static final String SHAKE = "shake";
+    private static final String SHAKE_OK = "shake_ok";
+    private static final int SHAKE_MAX_PEERS = 8;
+    /** A link opened for a shake is closed after this, unless a call took it over. */
+    private static final long SHAKE_LINK_MS = 12_000;
+
+    interface ShakeListener {
+        /** That person shook their phone. */
+        void onShake(Peer peer);
+
+        /** That person saw my shake while shaking themselves. */
+        void onShakeMatched(Peer peer);
+    }
+
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    @Nullable
+    private static ShakeListener shakeListener;
     private static final Map<String, Peer> PEERS = new HashMap<>();
     /** Who is behind each endpoint that connected (or tried to). */
     private static final Map<String, Peer> KNOWN = new HashMap<>();
@@ -175,6 +192,55 @@ final class NearbyLink {
             discoveryError = code;
         }
         if (advertisingError != 0 && discoveryError != 0 && listener != null) listener.onError(code);
+    }
+
+    // ---- Shake to connect -----------------------------------------------------------------
+
+    static boolean isScanning() {
+        return scanning;
+    }
+
+    static void setShakeListener(@Nullable ShakeListener listener) {
+        shakeListener = listener;
+    }
+
+    /** Tells the phones on the radar that I shook mine. Returns false when there is nobody to tell. */
+    static boolean shake() {
+        int told = 0;
+        for (Peer peer : new ArrayList<>(PEERS.values())) {
+            if (told++ >= SHAKE_MAX_PEERS) break;
+            sendShake(peer.endpointId, SHAKE, true);
+        }
+        return told > 0;
+    }
+
+    /** Answers a shake that matched mine, so both phones open the chat. */
+    static void confirmShake(String endpointId) {
+        sendShake(endpointId, SHAKE_OK, true);
+    }
+
+    /**
+     * Nearby has no message without a link, so this opens one for a few seconds. When both
+     * phones shake they also both connect, and one of the two requests can fail: one retry
+     * then finds the link the other phone opened.
+     */
+    private static void sendShake(String endpointId, String type, boolean retry) {
+        JSONObject message = new JSONObject();
+        try {
+            message.put("t", type);
+            message.put("id", SHAKE);
+        } catch (JSONException e) {
+            return;
+        }
+        if (!CONNECTED.contains(endpointId)) {
+            connect(endpointId, () -> { }, () -> {
+                if (retry) MAIN.postDelayed(() -> sendShake(endpointId, type, false), 800);
+            });
+        }
+        send(endpointId, message); // queued until the link is up
+        MAIN.postDelayed(() -> {
+            if (!HELD.contains(endpointId)) disconnect(endpointId);
+        }, SHAKE_LINK_MS);
     }
 
     // ---- Links for calls --------------------------------------------------------------------
@@ -317,7 +383,13 @@ final class NearbyLink {
                 String type = message.optString("t", "");
                 String callId = message.optString("id", "");
                 if (type.isEmpty() || callId.isEmpty()) return;
-                if (NearbySignaling.INVITE.equals(type)) {
+                if (SHAKE.equals(type) || SHAKE_OK.equals(type)) {
+                    Peer peer = KNOWN.get(endpointId);
+                    ShakeListener shakes = shakeListener;
+                    if (peer == null || shakes == null) return; // the radar isn't open
+                    if (SHAKE.equals(type)) shakes.onShake(peer);
+                    else shakes.onShakeMatched(peer);
+                } else if (NearbySignaling.INVITE.equals(type)) {
                     Peer peer = KNOWN.get(endpointId);
                     if (peer == null) return;
                     CallManager.onNearbyInvite(app, endpointId, peer.uid, peer.name, callId,

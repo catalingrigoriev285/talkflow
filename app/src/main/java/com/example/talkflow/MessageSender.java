@@ -82,6 +82,7 @@ final class MessageSender {
             Map<String, Object> typing = new HashMap<>();
             typing.put(myUid, FieldValue.delete());
             chat.put("typing", typing);
+            chat.put("typingText", new HashMap<>(typing)); // the live preview of what was just sent
         }
         batch.set(chatRef, chat, SetOptions.merge());
         return batch.commit();

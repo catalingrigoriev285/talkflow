@@ -55,8 +55,8 @@ Plain Activities, no ViewModel/DI/Fragments. Each screen talks to Firebase direc
 ### Firestore data model and invariants
 
 ```
-users/{uid}                    name, username, bio, photoVersion, online, lastSeen, createdAt,
-                               privacy {email, phone: everybody|nobody, findByEmail, findByPhone},
+users/{uid}                    name, username, bio, status {emoji, text, until}, photoVersion, online, lastSeen, createdAt,
+                               privacy {email, phone: everybody|nobody, findByEmail, findByPhone, shareTyping},
                                email (lowercase) / phone — only while the owner shows them
 private/{uid}                  phone (owner-only copy), pinned {chatId: millis}, muted {chatId: true},
                                archived {chatId: true}   (my chat list flags, see ChatFlags)
@@ -65,7 +65,8 @@ lookups/{e:<email>|p:<digits>} uid    (exact-match search index, "find me by ema
 avatars/{uid}                  data (JPEG bytes ≤ 200 KB), updatedAt
 chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessage,
                                lastMessageAt, lastSenderId, unread {uid: count},
-                               typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts},
+                               typing {uid: ts}, typingText {uid: text}, delivered {uid: ts}, clearedAt {uid: ts},
+                               streak {count, day (yyyyMMdd), by {uid: day}},
                                call {id, callerId, video, startedAt}   (ring marker, only while a call is on),
                                reaction {by, emoji, messageId, text, at}   (latest reaction, for notifications)
 chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
@@ -113,6 +114,7 @@ Voice and video calls are peer-to-peer WebRTC (`io.getstream:stream-webrtc-andro
 
 - `NearbyLink` (process-wide static) advertises `uid|name` and discovers (`Strategy.P2P_CLUSTER`) only between `NearbyActivity.onStart` and `onStop`. Found people are shown, not connected to. The uid and name are self-declared by the other phone (unverified); a missing profile name is advertised as the app name, never the email.
 - A Nearby connection is opened only for a call and is "held" (`hold`/`release`) while the call lives, also after the screen closed. Incoming connections are accepted only while the radar is open and dropped after 10 s without an invite.
+- **Shake to connect**: while the radar is open, `ShakeDetector` (accelerometer, two jolts over 2.3 g) calls `NearbyActivity.onMyShake`. Nearby has no message without a link, so `NearbyLink.shake` connects to every phone on the radar for a few seconds and sends `{t: "shake"}`; a phone that shook within 6 s answers `{t: "shake_ok"}` (`confirmShake`) and both open the chat through `BaseActivity.openChatWith`, which also gives a new chat its `members` and `names` (the radar's Message button uses it too). These two types are handled in `NearbyLink` before the call routing and ignored unless the radar is open; shake links are never `hold`-ed, so a call's link is not touched.
 - `NearbySignaling` sends the call's messages as JSON bytes `{t, id, …}` (invite, ringing, offer, answer, candidate, status, camera). `CallManager.startOutgoingNearby` / `onNearbyInvite` / `onNearbyMessage` / `onNearbyLinkLost` are the entry points; the chat id is still `chatIdFor(me, peer)` and the call id a UUID, so `CallActivity`, `CallService` and the notifications are unchanged. If both press call at once, the lower uid's call goes ahead.
 - **The media is still WebRTC**, and Nearby gives the app no IP network. With no internet the two phones must share one: the same Wi-Fi, or one phone's hotspot with the other joined. Otherwise the call ends after 20 s (`NEARBY_CONNECT_TIMEOUT_MS`) or on ICE failure with "No shared network", and the Nearby screen explains what to do (`consumeNearbyNetworkHint`).
 - A hotspot interface isn't an Android `Network`, and WebRTC's network monitor ignores such interfaces. So when `CallSession.hostsLocalNetwork` sees a private IPv4 address on an unlisted interface, a nearby call uses a second `PeerConnectionFactory` with `disableNetworkMonitor = true`. Other phones keep the normal factory (its sockets are bound to the Wi-Fi network, which matters when mobile data is the default route).
@@ -137,6 +139,13 @@ Long-press opens `MessageActions` (a dimmed dialog: quick-reaction bar above the
 ### Video circles
 
 Telegram-style round video messages (`type: "video_note"`, ≤30 s). With an empty composer a short tap on the record button switches mic ↔ camera (saved per device), holding records; slide left cancels, slide up locks (then the send button sends). `VideoNoteRecorder` uses CameraX (front camera, SD at ~300 kbps, persistent recording so the camera can flip mid-recording); the overlay in `activity_chat.xml` shows a round `PreviewView` with a progress ring. In the chat, `MessageAdapter` shows a round thumbnail (`MediaRepository.loadVideoFrame`) and `VideoNotePlayer` plays one circle at a time into the row's `TextureView`, centre-cropped. Like Telegram, the current circle (playing or paused) animates up to nearly the column width (`MessageAdapter.sizeVideoNote`) and shrinks back when it ends or the chat closes; play/pause therefore uses the `PAYLOAD_VIDEO_NOTE` partial rebind so the row (and its animation) is kept.
+
+### Status, live typing preview, streaks and stats
+
+- **Status** (`Status`): `users/{uid}.status {emoji, text ≤ 60, until}`, set from Settings (`SettingsActivity.editStatus`), validated in the rules (`status` is in `profileKeys()`). Nothing deletes an expired status: `Status.from` returns null for it, so readers just stop showing it. Shown as an emoji after the name in the chat header (`ChatActivity.updateHeaderStatus`) and in full on contact info.
+- **Live typing preview**: off by default, `privacy.shareTyping` (Privacy settings; cached in SharedPreferences `talkflow_privacy` by `PrivacySettingsActivity.cacheShareTyping`, which `ChatListActivity` also calls so a new phone learns it). When on, `ChatActivity.writeTyping` writes the last 200 characters to `chats/{id}.typingText.{me}` together with `typing.{me}`, at most every 1.5 s with a trailing write (`typingFlush`), and not while editing. The reader shows `typing_preview` above the composer while the typing mark is fresh. `clearTyping` and `MessageSender` delete it. It costs about 40 chat writes per minute of typing (Spark: 20 000 writes a day).
+- **Streak** (`ChatStats`): days in a row on which both people sent something. `ChatActivity.commit` calls `ChatStats.noteSent` after each send; it writes `streak.by.{me}` once a day and, when the other person already wrote today, bumps `count` and `day`. Days are `yyyyMMdd` in the phone's own time zone. `currentStreak` is 0 once `day` is older than yesterday.
+- **Stats** (contact info, `ContactInfoActivity.loadStats`): aggregate `count()` queries with a single equality filter (no composite index; a read per 1000 messages), the first message's date, and the most used emoji from the cached last 300 messages (`get(Source.CACHE)`, no reads; `ChatStats.topEmoji`). Counts include messages hidden by "clear chat" or "delete for me".
 
 ### Presence and typing
 

@@ -398,4 +398,38 @@
     <string name="chat_pinned">Pinned</string>
     <string name="chat_muted">Muted</string>
     <string name="draft_prefix">Draft:</string>
+
+    <!-- Status (mood) -->
+    <string name="label_status">Status</string>
+    <string name="status_placeholder">Set a status</string>
+    <string name="edit_status">Your status</string>
+    <string name="status_hint">What are you up to?</string>
+    <string name="status_emoji">Choose an emoji</string>
+    <string name="status_for_1h">For 1 hour</string>
+    <string name="status_for_4h">For 4 hours</string>
+    <string name="status_today">Until the end of today</string>
+    <string name="status_keep">Until I clear it</string>
+    <string name="status_clear">Clear status</string>
+
+    <!-- Live typing preview -->
+    <string name="privacy_section_typing">Typing</string>
+    <string name="privacy_share_typing">Show what I\'m typing</string>
+    <string name="privacy_share_typing_hint">The other person sees your message as you write it, before you send it. It is off unless you turn it on, and they choose separately whether you see theirs.</string>
+
+    <!-- Streaks and stats -->
+    <string name="stats_title">Stats</string>
+    <plurals name="stat_streak">
+        <item quantity="one">🔥 %d day in a row</item>
+        <item quantity="other">🔥 %d days in a row</item>
+    </plurals>
+    <string name="stat_since">Chatting since %1$s</string>
+    <string name="stat_messages">Messages: you %1$d · %3$s %2$d</string>
+    <string name="stat_media">Photos: %1$d · Voice messages: %2$d · Calls: %3$d</string>
+    <string name="stat_emoji">Most used lately: %1$s</string>
+
+    <!-- Shake to connect -->
+    <string name="nearby_shake_hint">Shake both phones at the same time to open a chat with each other.</string>
+    <string name="nearby_shake_waiting">Shake! Waiting for the other phone…</string>
+    <string name="nearby_shake_none">Nobody else shook their phone</string>
+    <string name="nearby_shake_matched">Connected with %1$s</string>
 </resources>

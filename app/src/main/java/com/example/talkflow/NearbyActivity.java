@@ -1,5 +1,10 @@
 package com.example.talkflow;
 
+import android.widget.Toast;
+import android.view.HapticFeedbackConstants;
+import android.os.SystemClock;
+import android.os.Looper;
+import android.os.Handler;
 import android.Manifest;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
@@ -49,7 +54,7 @@ import java.util.Map;
  *
  * <p>This phone is visible to others only while this screen is on screen.
  */
-public class NearbyActivity extends BaseActivity implements NearbyLink.Listener {
+public class NearbyActivity extends BaseActivity implements NearbyLink.Listener, NearbyLink.ShakeListener {
 
     /** Android 17 asks for permission before an app may talk to devices on the local network. */
     static final int LOCAL_NETWORK_SDK = 37;
@@ -86,6 +91,22 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
     private int failedCode;
     private boolean bluetoothWasOn;
     private boolean wifiWasOn;
+
+    /** Two shakes count as "together" when they are at most this far apart. */
+    private static final long SHAKE_WINDOW_MS = 6_000;
+    /** The other phone's answer may take longer: it has to connect first. */
+    private static final long SHAKE_ANSWER_MS = 15_000;
+    private final ShakeDetector shakeDetector = new ShakeDetector();
+    private final Handler shakeHandler = new Handler(Looper.getMainLooper());
+    /** Who shook lately, by uid: {peer, when}. */
+    private final Map<String, Object[]> peerShakes = new HashMap<>();
+    /** When I last shook (elapsedRealtime), 0 once it led to a chat. */
+    private long myShakeAt;
+    private final Runnable shakeUnanswered = () -> {
+        if (myShakeAt == 0) return;
+        Toast.makeText(this, R.string.nearby_shake_none, Toast.LENGTH_SHORT).show();
+        if (NearbyLink.isScanning()) showSearching();
+    };
 
     /** Bluetooth or Wi-Fi was switched on or off: search again with what is available now. */
     private final BroadcastReceiver radioReceiver = new BroadcastReceiver() {
@@ -140,6 +161,8 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
         radios.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
         ContextCompat.registerReceiver(this, radioReceiver, radios, ContextCompat.RECEIVER_NOT_EXPORTED);
         refresh();
+        NearbyLink.setShakeListener(this);
+        shakeDetector.start(this, this::onMyShake);
         if (CallManager.consumeNearbyNetworkHint()) {
             new MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.nearby_no_network_title)
@@ -152,6 +175,11 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
     @Override
     protected void onStop() {
         if (user != null) unregisterReceiver(radioReceiver);
+        shakeDetector.stop();
+        shakeHandler.removeCallbacksAndMessages(null);
+        NearbyLink.setShakeListener(null);
+        peerShakes.clear();
+        myShakeAt = 0;
         NearbyLink.stop();
         clearPeers();
         if (radar != null) radar.setScanning(false);
@@ -249,6 +277,8 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
             hint = getString(R.string.nearby_bluetooth_only);
         } else if (!bluetoothOn()) {
             hint = getString(R.string.nearby_wifi_only);
+        } else if (!spots.isEmpty()) {
+            hint = getString(R.string.nearby_shake_hint);
         }
         show(spots.isEmpty() ? R.string.nearby_searching : R.string.nearby_found, hint, 0, null);
     }
@@ -395,6 +425,56 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
         spot.view.setLayoutParams(params);
     }
 
+    // ---- Shake to connect -----------------------------------------------------------------
+
+    /** I shook my phone: tell the phones on the radar, or answer one that just shook. */
+    private void onMyShake() {
+        if (!NearbyLink.isScanning()) return;
+        long now = SystemClock.elapsedRealtime();
+        myShakeAt = now;
+        radar.burst();
+        radar.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        for (Object[] shake : peerShakes.values()) {
+            if (now - (long) shake[1] <= SHAKE_WINDOW_MS) {
+                shakeMatched((NearbyLink.Peer) shake[0], true);
+                return;
+            }
+        }
+        shakeHandler.removeCallbacks(shakeUnanswered);
+        if (!NearbyLink.shake()) {
+            shakeUnanswered.run();
+            return;
+        }
+        statusView.setText(R.string.nearby_shake_waiting);
+        shakeHandler.postDelayed(shakeUnanswered, SHAKE_WINDOW_MS);
+    }
+
+    @Override
+    public void onShake(NearbyLink.Peer peer) {
+        long now = SystemClock.elapsedRealtime();
+        peerShakes.put(peer.uid, new Object[]{peer, now});
+        if (myShakeAt != 0 && now - myShakeAt <= SHAKE_WINDOW_MS) shakeMatched(peer, true);
+    }
+
+    @Override
+    public void onShakeMatched(NearbyLink.Peer peer) {
+        if (myShakeAt != 0 && SystemClock.elapsedRealtime() - myShakeAt <= SHAKE_ANSWER_MS) shakeMatched(peer, false);
+    }
+
+    /** We both shook: open the chat, after telling the other phone if it doesn't know yet. */
+    private void shakeMatched(NearbyLink.Peer peer, boolean tellThem) {
+        myShakeAt = 0;
+        peerShakes.clear();
+        shakeHandler.removeCallbacks(shakeUnanswered);
+        if (tellThem) NearbyLink.confirmShake(peer.endpointId);
+        String name = displayName(peer);
+        radar.burst();
+        radar.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        Toast.makeText(this, getString(R.string.nearby_shake_matched, name), Toast.LENGTH_SHORT).show();
+        // Leaving this screen closes the links, so give the answer a moment to go out first.
+        shakeHandler.postDelayed(() -> openChatWith(user, peer.uid, name), tellThem ? 900 : 300);
+    }
+
     // ---- Actions --------------------------------------------------------------------------
 
     private void showActions(NearbyLink.Peer peer) {
@@ -406,7 +486,7 @@ public class NearbyActivity extends BaseActivity implements NearbyLink.Listener 
         AvatarLoader.bind(content.findViewById(R.id.avatar), peer.uid, name);
         content.findViewById(R.id.action_message).setOnClickListener(v -> {
             sheet.dismiss();
-            openChat(chatIdFor(user.getUid(), peer.uid), name);
+            openChatWith(user, peer.uid, name);
         });
         content.findViewById(R.id.action_call).setOnClickListener(v -> {
             sheet.dismiss();

@@ -9,11 +9,23 @@ import android.widget.TextView;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.firestore.AggregateQuerySnapshot;
+import com.google.firebase.firestore.AggregateSource;
+import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.Source;
 
-/** WhatsApp-style contact info: photo, name, last seen, about, email, phone and "Clear chat". */
+import java.text.DateFormat;
+import java.util.Date;
+import java.util.List;
+
+/** WhatsApp-style contact info: photo, name, last seen, mood, about, email, phone, stats and "Clear chat". */
 public class ContactInfoActivity extends BaseActivity {
 
     static final String EXTRA_CHAT_ID = "chat_id";
@@ -29,6 +41,7 @@ public class ContactInfoActivity extends BaseActivity {
         @Override
         public void run() {
             ((TextView) findViewById(R.id.status)).setText(Presence.formatStatus(ContactInfoActivity.this, userDoc));
+            bindMood(); // it may have expired
             handler.postDelayed(this, 30_000);
         }
     };
@@ -74,6 +87,7 @@ public class ContactInfoActivity extends BaseActivity {
                     if (doc != null && doc.exists()) bind(doc);
                 });
         handler.post(statusRefresh);
+        loadStats();
     }
 
     @Override
@@ -90,6 +104,7 @@ public class ContactInfoActivity extends BaseActivity {
         AvatarLoader.bind(findViewById(R.id.avatar), otherUid, name);
         ((TextView) findViewById(R.id.name)).setText(name);
         ((TextView) findViewById(R.id.status)).setText(Presence.formatStatus(this, doc));
+        bindMood();
 
         String bio = doc == null ? null : doc.getString("bio");
         ((TextView) findViewById(R.id.about)).setText(
@@ -104,5 +119,70 @@ public class ContactInfoActivity extends BaseActivity {
         TextView row = findViewById(id);
         row.setVisibility(TextUtils.isEmpty(value) ? View.GONE : View.VISIBLE);
         row.setText(value);
+    }
+
+    /** A line of the Stats card, which appears with its first line. */
+    private void setStat(int id, String value) {
+        setRow(id, value);
+        if (!TextUtils.isEmpty(value)) findViewById(R.id.stats_card).setVisibility(View.VISIBLE);
+    }
+
+    private void bindMood() {
+        Status mood = Status.from(userDoc);
+        setRow(R.id.mood, mood == null ? null : mood.label());
+    }
+
+    /**
+     * The Stats card. Counts are Firestore aggregate queries (a read per 1000 messages, with
+     * equality filters only, so no index is needed); the emoji come from the messages already
+     * cached on this phone. Whatever fails just stays hidden.
+     */
+    private void loadStats() {
+        FirebaseUser me = requireUser();
+        if (me == null) return;
+        DocumentReference chatRef = FirebaseFirestore.getInstance().collection(CHATS).document(chatId);
+        CollectionReference messages = chatRef.collection(MESSAGES);
+
+        chatRef.get().addOnSuccessListener(chat -> {
+            int streak = ChatStats.currentStreak(chat);
+            setStat(R.id.stat_streak, streak == 0 ? null
+                    : getResources().getQuantityString(R.plurals.stat_streak, streak, streak));
+        });
+
+        messages.orderBy("createdAt").limit(1).get().addOnSuccessListener(first -> {
+            Date since = first.isEmpty() ? null : first.getDocuments().get(0).getDate("createdAt");
+            setStat(R.id.stat_since, since == null ? null : getString(R.string.stat_since,
+                    DateFormat.getDateInstance(DateFormat.LONG, appLocale(this)).format(since)));
+        });
+
+        Task<AggregateQuerySnapshot> mine = count(messages.whereEqualTo("senderId", me.getUid()));
+        Task<AggregateQuerySnapshot> theirs = count(messages.whereEqualTo("senderId", otherUid));
+        Tasks.whenAllSuccess(mine, theirs).addOnSuccessListener(done -> {
+            long sent = mine.getResult().getCount();
+            long received = theirs.getResult().getCount();
+            setStat(R.id.stat_messages, sent + received == 0 ? null
+                    : getString(R.string.stat_messages, sent, received, name));
+        });
+
+        Task<AggregateQuerySnapshot> photos = count(messages.whereEqualTo("type", "image"));
+        Task<AggregateQuerySnapshot> voice = count(messages.whereEqualTo("type", "voice"));
+        Task<AggregateQuerySnapshot> calls = count(messages.whereEqualTo("type", "call"));
+        Tasks.whenAllSuccess(photos, voice, calls).addOnSuccessListener(done -> {
+            long p = photos.getResult().getCount();
+            long v = voice.getResult().getCount();
+            long c = calls.getResult().getCount();
+            setStat(R.id.stat_media, p + v + c == 0 ? null : getString(R.string.stat_media, p, v, c));
+        });
+
+        messages.orderBy("createdAt").limitToLast(ChatActivity.MESSAGE_LIMIT).get(Source.CACHE)
+                .addOnSuccessListener(recent -> {
+                    List<String> top = ChatStats.topEmoji(recent.getDocuments(), 3);
+                    setStat(R.id.stat_emoji, top.isEmpty() ? null
+                            : getString(R.string.stat_emoji, TextUtils.join("  ", top)));
+                });
+    }
+
+    private static Task<AggregateQuerySnapshot> count(Query query) {
+        return query.count().get(AggregateSource.SERVER);
     }
 }

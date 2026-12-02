@@ -1,5 +1,7 @@
 package com.example.talkflow;
 
+import android.content.SharedPreferences;
+import android.content.Context;
 import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -20,12 +22,16 @@ import com.google.firebase.firestore.ListenerRegistration;
  */
 public class PrivacySettingsActivity extends BaseActivity {
 
+    private static final String PREFS = "talkflow_privacy";
+    private static final String KEY_SHARE_TYPING = "share_typing";
+
     private FirebaseUser user;
     private Profiles.Privacy privacy = new Profiles.Privacy();
     @Nullable
     private ListenerRegistration listener;
     private MaterialSwitch findEmail;
     private MaterialSwitch findPhone;
+    private MaterialSwitch shareTyping;
     /** Ignore switch callbacks while showing the stored values. */
     private boolean binding;
 
@@ -53,6 +59,11 @@ public class PrivacySettingsActivity extends BaseActivity {
         });
         findViewById(R.id.row_find_email).setOnClickListener(v -> findEmail.toggle());
         findViewById(R.id.row_find_phone).setOnClickListener(v -> findPhone.toggle());
+        shareTyping = findViewById(R.id.switch_share_typing);
+        shareTyping.setOnCheckedChangeListener((b, checked) -> {
+            if (!binding) change(p -> p.shareTyping = checked);
+        });
+        findViewById(R.id.row_share_typing).setOnClickListener(v -> shareTyping.toggle());
         bind();
     }
 
@@ -80,7 +91,22 @@ public class PrivacySettingsActivity extends BaseActivity {
         binding = true;
         findEmail.setChecked(privacy.findByEmail);
         findPhone.setChecked(privacy.findByPhone);
+        shareTyping.setChecked(privacy.shareTyping);
         binding = false;
+        cacheShareTyping(this, privacy.shareTyping);
+    }
+
+    /** Whether I share my typing, as last seen in my profile: the chat screen reads it on every key. */
+    static boolean shareTyping(Context context) {
+        return prefs(context).getBoolean(KEY_SHARE_TYPING, false);
+    }
+
+    static void cacheShareTyping(Context context, boolean share) {
+        if (share != shareTyping(context)) prefs(context).edit().putBoolean(KEY_SHARE_TYPING, share).apply();
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
     private static int label(String visibility) {

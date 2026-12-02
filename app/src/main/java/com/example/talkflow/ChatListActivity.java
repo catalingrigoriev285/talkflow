@@ -304,6 +304,7 @@ public class ChatListActivity extends BaseActivity {
                 .addSnapshotListener((doc, e) -> {
                     if (doc != null && doc.exists() && !TextUtils.isEmpty(doc.getString("name"))) {
                         myName = doc.getString("name");
+                        PrivacySettingsActivity.cacheShareTyping(this, Profiles.Privacy.from(doc).shareTyping);
                         AvatarLoader.noteVersion(user.getUid(), doc.getLong("photoVersion"));
                         bindDrawerHeader();
                     }

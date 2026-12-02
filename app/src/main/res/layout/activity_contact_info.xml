@@ -75,6 +75,19 @@
                     android:textSize="15sp"
                     tools:text="last seen today at 14:05" />
 
+                <TextView
+                    android:id="@+id/mood"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="24dp"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:textColor="@color/tf_text_primary"
+                    android:textSize="16sp"
+                    android:visibility="gone"
+                    tools:text="🎧 Working"
+                    tools:visibility="visible" />
+
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -170,6 +183,90 @@
                     android:drawableStart="@drawable/ic_call"
                     android:textIsSelectable="true"
                     tools:text="+1 234 567 8900" />
+            </LinearLayout>
+
+            <!-- Streak and counts; ContactInfoActivity shows the card once something is known. -->
+            <LinearLayout
+                android:id="@+id/stats_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <View style="@style/Talkflow.SectionGap" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/tf_background"
+                    android:orientation="vertical"
+                    android:paddingBottom="8dp">
+
+                    <TextView
+                        style="@style/Talkflow.SectionHeader"
+                        android:text="@string/stats_title" />
+
+                    <TextView
+                        android:id="@+id/stat_streak"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="20dp"
+                        android:paddingVertical="6dp"
+                        android:textColor="@color/tf_text_primary"
+                        android:textSize="16sp"
+                        android:visibility="gone"
+                        tools:text="🔥 5 days in a row"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/stat_since"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="20dp"
+                        android:paddingVertical="6dp"
+                        android:textColor="@color/tf_text_primary"
+                        android:textSize="16sp"
+                        android:visibility="gone"
+                        tools:text="Chatting since 12 March 2026"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/stat_messages"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="20dp"
+                        android:paddingVertical="6dp"
+                        android:textColor="@color/tf_text_primary"
+                        android:textSize="16sp"
+                        android:visibility="gone"
+                        tools:text="Messages: 120 from you · 98 from Alice"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/stat_media"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="20dp"
+                        android:paddingVertical="6dp"
+                        android:textColor="@color/tf_text_primary"
+                        android:textSize="16sp"
+                        android:visibility="gone"
+                        tools:text="14 photos · 6 voice messages · 3 calls"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/stat_emoji"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="20dp"
+                        android:paddingVertical="6dp"
+                        android:textColor="@color/tf_text_primary"
+                        android:textSize="16sp"
+                        android:visibility="gone"
+                        tools:text="Most used lately: 😂 ❤️ 👍"
+                        tools:visibility="visible" />
+                </LinearLayout>
             </LinearLayout>
 
             <View style="@style/Talkflow.SectionGap" />

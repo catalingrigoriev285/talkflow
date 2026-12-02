@@ -59,6 +59,8 @@ public class SettingsActivity extends BaseActivity {
     @Nullable
     private ListenerRegistration privateListener;
     private String bio;
+    @Nullable
+    private Status status;
 
     private final ActivityResultLauncher<PickVisualMediaRequest> pickPhoto =
             registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
@@ -87,6 +89,7 @@ public class SettingsActivity extends BaseActivity {
         findViewById(R.id.row_bio).setOnClickListener(v -> editField(R.string.edit_bio, bio,
                 MAX_BIO, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, true,
                 value -> saveField("bio", value)));
+        findViewById(R.id.row_status).setOnClickListener(v -> editStatus());
         findViewById(R.id.row_email).setOnClickListener(v ->
                 Toast.makeText(this, R.string.email_read_only, Toast.LENGTH_SHORT).show());
         findViewById(R.id.change_photo_fab).setOnClickListener(v -> choosePhoto());
@@ -134,6 +137,7 @@ public class SettingsActivity extends BaseActivity {
             if (TextUtils.isEmpty(phone)) phone = doc.getString("phone");
             username = doc.getString("username");
             bio = doc.getString("bio");
+            status = Status.from(doc);
             AvatarLoader.noteVersion(user.getUid(), doc.getLong("photoVersion"));
         } else {
             name = user.getDisplayName();
@@ -148,6 +152,100 @@ public class SettingsActivity extends BaseActivity {
                 ? getString(R.string.username_none) : "@" + username);
         ((TextView) findViewById(R.id.bio_value)).setText(
                 TextUtils.isEmpty(bio) ? getString(R.string.bio_placeholder) : bio);
+        ((TextView) findViewById(R.id.status_value)).setText(
+                status == null ? getString(R.string.status_placeholder) : status.label());
+    }
+
+    /** My mood: an emoji, a few words and how long they stay up. */
+    private void editStatus() {
+        int pad = dp(this, 24);
+        android.widget.LinearLayout content = new android.widget.LinearLayout(this);
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        content.setPadding(pad, pad / 3, pad, 0);
+
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        String[] emoji = {status == null ? "" : status.emoji};
+        TextView emojiButton = new TextView(this);
+        emojiButton.setGravity(android.view.Gravity.CENTER);
+        emojiButton.setTextSize(26);
+        emojiButton.setBackgroundResource(R.drawable.bg_reaction_option);
+        emojiButton.setContentDescription(getString(R.string.status_emoji));
+        emojiButton.setText(emoji[0].isEmpty() ? "🙂" : emoji[0]);
+        emojiButton.setAlpha(emoji[0].isEmpty() ? 0.4f : 1f); // faded: a suggestion, not chosen yet
+        emojiButton.setOnClickListener(v -> {
+            com.google.android.material.bottomsheet.BottomSheetDialog sheet =
+                    new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+            androidx.emoji2.emojipicker.EmojiPickerView picker = new androidx.emoji2.emojipicker.EmojiPickerView(this);
+            picker.setLayoutParams(new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(this, 380)));
+            picker.setOnEmojiPickedListener(item -> {
+                sheet.dismiss();
+                emoji[0] = item.getEmoji();
+                emojiButton.setText(emoji[0]);
+                emojiButton.setAlpha(1f);
+            });
+            sheet.setContentView(picker);
+            sheet.show();
+        });
+        row.addView(emojiButton, new android.widget.LinearLayout.LayoutParams(dp(this, 48), dp(this, 48)));
+
+        TextInputLayout layout = new TextInputLayout(this);
+        layout.setHint(getString(R.string.status_hint));
+        layout.setCounterEnabled(true);
+        layout.setCounterMaxLength(Status.MAX_TEXT);
+        TextInputEditText input = new TextInputEditText(layout.getContext());
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Status.MAX_TEXT)});
+        input.setText(status == null ? "" : status.text);
+        layout.addView(input);
+        android.widget.LinearLayout.LayoutParams inputParams =
+                new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        inputParams.setMarginStart(dp(this, 12));
+        row.addView(layout, inputParams);
+        content.addView(row);
+
+        // How long it stays: the last choice keeps it until I clear it.
+        int[] labels = {R.string.status_for_1h, R.string.status_for_4h, R.string.status_today, R.string.status_keep};
+        android.widget.RadioGroup duration = new android.widget.RadioGroup(this);
+        int[] ids = new int[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            android.widget.RadioButton option = new android.widget.RadioButton(this);
+            ids[i] = View.generateViewId();
+            option.setId(ids[i]);
+            option.setText(labels[i]);
+            duration.addView(option);
+        }
+        duration.check(ids[ids.length - 1]);
+        content.addView(duration);
+
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.edit_status)
+                .setView(content)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.save, (d, which) -> {
+                    String text = input.getText() == null ? "" : input.getText().toString().trim();
+                    java.util.Calendar until = java.util.Calendar.getInstance();
+                    int choice = duration.getCheckedRadioButtonId();
+                    if (choice == ids[0]) {
+                        until.add(java.util.Calendar.HOUR_OF_DAY, 1);
+                    } else if (choice == ids[1]) {
+                        until.add(java.util.Calendar.HOUR_OF_DAY, 4);
+                    } else if (choice == ids[2]) {
+                        until.set(java.util.Calendar.HOUR_OF_DAY, 23);
+                        until.set(java.util.Calendar.MINUTE, 59);
+                        until.set(java.util.Calendar.SECOND, 59);
+                    } else {
+                        until = null;
+                    }
+                    Status.save(user.getUid(), new Status(emoji[0], text, until == null ? null : until.getTime()))
+                            .addOnFailureListener(this::showError);
+                });
+        if (status != null) {
+            dialog.setNeutralButton(R.string.status_clear, (d, which) ->
+                    Status.save(user.getUid(), null).addOnFailureListener(this::showError));
+        }
+        dialog.show();
     }
 
     /** A dialog with one text field, prefilled with {@code current}. */

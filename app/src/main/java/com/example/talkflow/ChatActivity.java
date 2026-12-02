@@ -89,9 +89,12 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     static volatile String openChatId;
 
     /** How many recent messages to keep live; older history can be paged in later. */
-    private static final int MESSAGE_LIMIT = 300;
+    static final int MESSAGE_LIMIT = 300;
     /** Write "typing" at most this often while the user types. */
     private static final long TYPING_WRITE_MS = 3_000;
+    /** With the live preview on, my text is written this often instead. */
+    private static final long TYPING_TEXT_WRITE_MS = 1_500;
+    private static final int TYPING_TEXT_MAX = 200;
     private static final int REPLY_SNIPPET = 120;
     /** A press on the record button shorter than this is a tap (switch voice ↔ video). */
     private static final long HOLD_DELAY_MS = 220;
@@ -114,6 +117,15 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     private Date clearedAt;
     @Nullable
     private Date otherTyping;
+    /** What the other person is writing, if they share it (Privacy settings). */
+    @Nullable
+    private String otherTypingText;
+    /** I share what I'm typing. */
+    private boolean shareTyping;
+    /** The chat document as last seen, for the streak. */
+    @Nullable
+    private DocumentSnapshot chatDoc;
+    private final Runnable typingFlush = this::writeTyping;
     @Nullable
     private DocumentSnapshot otherUserDoc;
     @Nullable
@@ -360,7 +372,6 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         } else {
             AvatarLoader.bind(findViewById(R.id.avatar), otherUid, otherName);
         }
-        ((TextView) findViewById(R.id.chat_name)).setText(otherName);
         updateHeaderStatus();
     }
 
@@ -373,6 +384,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         super.onStart();
         if (user == null || chatRef == null) return;
         openChatId = chatId;
+        shareTyping = PrivacySettingsActivity.shareTyping(this);
         TalkflowMessagingService.cancelChatNotification(this, chatId);
         VoicePlayer.setListener(this);
         VideoNotePlayer.setListener(this);
@@ -409,6 +421,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             deliveredToOther = doc.getDate("delivered." + otherUid, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
             clearedAt = doc.getDate("clearedAt." + user.getUid(), DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
             otherTyping = doc.getDate("typing." + otherUid, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
+            otherTypingText = doc.getString("typingText." + otherUid);
+            chatDoc = doc;
             updateHeaderStatus();
             rebuildMessages();
         });
@@ -458,12 +472,20 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
 
     private void updateHeaderStatus() {
         if (statusView == null) return;
+        // The name carries the person's mood emoji while it lasts.
+        Status mood = saved ? null : Status.from(otherUserDoc);
+        ((TextView) findViewById(R.id.chat_name)).setText(
+                mood == null || mood.emoji.isEmpty() ? otherName : otherName + " " + mood.emoji);
         if (saved) {
             statusView.setText(R.string.saved_messages_subtitle);
             return;
         }
         boolean typing = otherTyping != null
                 && Math.abs(System.currentTimeMillis() - otherTyping.getTime()) < ChatListActivity.TYPING_FRESH_MS;
+        TextView preview = findViewById(R.id.typing_preview);
+        boolean showPreview = typing && !TextUtils.isEmpty(otherTypingText);
+        if (showPreview) preview.setText(otherTypingText + "…");
+        preview.setVisibility(showPreview ? View.VISIBLE : View.GONE);
         if (typing) {
             statusView.setText(R.string.status_typing);
             statusView.setTextColor(ContextCompat.getColor(this, R.color.tf_primary));
@@ -479,16 +501,42 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             clearTyping();
             return;
         }
-        long now = System.currentTimeMillis();
-        if (now - lastTypingWrite < TYPING_WRITE_MS) return;
-        lastTypingWrite = now;
-        chatRef.update(FieldPath.of("typing", user.getUid()), FieldValue.serverTimestamp());
+        boolean share = shareTyping && editing == null;
+        long wait = (share ? TYPING_TEXT_WRITE_MS : TYPING_WRITE_MS) - (System.currentTimeMillis() - lastTypingWrite);
+        if (wait <= 0) {
+            writeTyping();
+        } else if (share) {
+            // The preview must end up showing the last keys too, not only one write per interval.
+            handler.removeCallbacks(typingFlush);
+            handler.postDelayed(typingFlush, wait);
+        }
+    }
+
+    /** Marks me as typing and, with the live preview on, shares the end of the text so far. */
+    private void writeTyping() {
+        handler.removeCallbacks(typingFlush);
+        if (chatRef == null || user == null || input == null) return;
+        String text = input.getText().toString().trim();
+        if (text.isEmpty()) return;
+        lastTypingWrite = System.currentTimeMillis();
+        FieldPath typing = FieldPath.of("typing", user.getUid());
+        if (!shareTyping || editing != null) {
+            chatRef.update(typing, FieldValue.serverTimestamp());
+            return;
+        }
+        if (text.length() > TYPING_TEXT_MAX) {
+            text = text.substring(text.length() - TYPING_TEXT_MAX);
+            if (Character.isLowSurrogate(text.charAt(0))) text = text.substring(1); // half an emoji
+        }
+        chatRef.update(typing, FieldValue.serverTimestamp(), FieldPath.of("typingText", user.getUid()), text);
     }
 
     private void clearTyping() {
+        handler.removeCallbacks(typingFlush);
         if (lastTypingWrite == 0 || chatRef == null || user == null) return;
         lastTypingWrite = 0;
-        chatRef.update(FieldPath.of("typing", user.getUid()), FieldValue.delete());
+        chatRef.update(FieldPath.of("typing", user.getUid()), FieldValue.delete(),
+                FieldPath.of("typingText", user.getUid()), FieldValue.delete());
     }
 
     // ---- Message list ---------------------------------------------------------------------
@@ -935,6 +983,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         }
         MessageSender.send(this, chatRef, user.getUid(), otherUid, fields, preview, media, reply)
                 .addOnFailureListener(e -> Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+        if (!saved) ChatStats.noteSent(chatRef, chatDoc, user.getUid(), otherUid);
         lastTypingWrite = 0;
         cancelReply();
     }

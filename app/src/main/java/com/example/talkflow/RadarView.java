@@ -33,6 +33,9 @@ public class RadarView extends View {
 
     private float phase;
     private boolean scanning;
+    /** A one-off strong ring (a shake), 0…1 from the centre to the edge; below 0 when there is none. */
+    private float burst = -1f;
+    private final ValueAnimator burstAnimator = ValueAnimator.ofFloat(0f, 1f);
 
     public RadarView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -50,6 +53,19 @@ public class RadarView extends View {
             phase = (float) a.getAnimatedValue();
             invalidate();
         });
+    }
+
+    /** One strong ring from the centre to the edge, on top of the usual pulses. */
+    void burst() {
+        burstAnimator.cancel();
+        burstAnimator.removeAllUpdateListeners();
+        burstAnimator.setDuration(700);
+        burstAnimator.addUpdateListener(a -> {
+            float value = (float) a.getAnimatedValue();
+            burst = value >= 1f ? -1f : value;
+            invalidate();
+        });
+        burstAnimator.start();
     }
 
     /** The radius of the outer ring, which is where the radar ends. */
@@ -83,6 +99,8 @@ public class RadarView extends View {
     @Override
     protected void onDetachedFromWindow() {
         animator.cancel();
+        burstAnimator.cancel();
+        burst = -1f;
         super.onDetachedFromWindow();
     }
 
@@ -104,6 +122,13 @@ public class RadarView extends View {
         canvas.drawCircle(cx, cy, radius, fillPaint);
         for (int i = 1; i <= RINGS; i++) {
             canvas.drawCircle(cx, cy, radius * i / RINGS, ringPaint);
+        }
+        if (burst >= 0f) {
+            float width = pulsePaint.getStrokeWidth();
+            pulsePaint.setStrokeWidth(width * 3);
+            pulsePaint.setColor(ColorUtils.setAlphaComponent(color, (int) (220 * (1f - burst))));
+            canvas.drawCircle(cx, cy, radius * burst, pulsePaint);
+            pulsePaint.setStrokeWidth(width);
         }
         if (!scanning) return;
         // Two rings travelling from the centre to the edge, fading as they go.

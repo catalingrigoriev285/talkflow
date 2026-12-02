@@ -51,7 +51,7 @@ import java.util.Map;
  *
  * Firestore layout:
  * <pre>
- * users/{uid}                    name, username, bio, photoVersion, online, lastSeen,
+ * users/{uid}                    name, username, bio, status {emoji, text, until}, photoVersion, online, lastSeen,
  *                                createdAt, privacy {...}; email / phone only while shown
  * private/{uid}                  phone, pinned {chatId: millis}, muted {chatId: true},
  *                                archived {chatId: true} (owner only)
@@ -60,7 +60,8 @@ import java.util.Map;
  * avatars/{uid}                  data (JPEG bytes), updatedAt
  * chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessage,
  *                                lastMessageAt, lastSenderId, unread {uid: count},
- *                                typing {uid: ts}, delivered {uid: ts}, clearedAt {uid: ts},
+ *                                typing {uid: ts}, typingText {uid: text}, delivered {uid: ts}, clearedAt {uid: ts},
+ *                                streak {count, day, by {uid: day}},
  *                                call {id, callerId, video, startedAt} (while a call rings / runs)
  *                                reaction {by, emoji, messageId, text, at} (latest reaction)
  * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
@@ -301,6 +302,27 @@ public abstract class BaseActivity extends AppCompatActivity {
             dialog.dismiss();
             openChat(chatId, found.name);
         });
+    }
+
+    /**
+     * Opens the chat with a person whose uid and name are already known (the Nearby radar).
+     * A chat that doesn't exist yet gets its members and names, so it has a name in both chat
+     * lists; an existing one keeps the names it has.
+     */
+    protected void openChatWith(FirebaseUser me, String uid, String name) {
+        String chatId = chatIdFor(me.getUid(), uid);
+        DocumentReference ref = FirebaseFirestore.getInstance().collection(CHATS).document(chatId);
+        ref.get().addOnSuccessListener(doc -> {
+            if (doc.exists()) return;
+            Map<String, Object> names = new HashMap<>();
+            names.put(me.getUid(), myName(me));
+            names.put(uid, name);
+            Map<String, Object> chat = new HashMap<>();
+            chat.put("members", membersFor(me.getUid(), uid));
+            chat.put("names", names);
+            ref.set(chat, SetOptions.merge());
+        });
+        openChat(chatId, name);
     }
 
     /** The name other people see for me: the profile name kept in Firebase Auth, or the email. */

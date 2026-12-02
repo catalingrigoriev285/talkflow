@@ -6,10 +6,12 @@ Talkflow is a one-to-one chat app for Android in the style of WhatsApp, with a b
 
 - **Messaging**: text, photos, voice messages, files and round video messages ("video circles", up to 30 s). Replies (also by swiping right), forward, edit, copy, delete for me or for everyone, and emoji reactions (long-press, or double-tap for 👍). Unsent text is kept as a draft.
 - **Delivery state**: sent, delivered and read ticks, typing indicator, online and last-seen status.
+- **Status and stats**: set a mood (an emoji and a few words, with an optional expiry) that others see next to your name. Contact info shows your streak (days in a row you both wrote), message counts and most used emoji.
+- **Live typing preview**: optionally let the other person see your message while you write it (off by default).
 - **Chat list**: pin, mute and archive chats (long-press a chat). These are private to you and follow your account to another phone.
 - **Saved Messages**: a private chat with yourself. Any message can be saved there.
 - **Voice and video calls**: peer-to-peer WebRTC, with a call history screen.
-- **Nearby**: a radar that finds other Talkflow phones over Bluetooth and Wi-Fi and calls them without internet, as long as both phones share a network (the same Wi-Fi, or one phone's hotspot).
+- **Nearby**: a radar that finds other Talkflow phones over Bluetooth and Wi-Fi and calls them without internet, as long as both phones share a network (the same Wi-Fi, or one phone's hotspot). Shake both phones at the same time to open a chat with each other.
 - **Accounts**: email and password or Google sign-in, with a profile (name, unique username, bio, photo).
 - **Privacy**: profiles can't be listed or searched. People find each other only by exact username, email or phone number, and each user chooses whether their email and phone are shown or searchable.
 - **Notifications**: per-chat, stacked notifications with configurable sound, vibration and previews, plus an optional "Instant notifications" mode.
