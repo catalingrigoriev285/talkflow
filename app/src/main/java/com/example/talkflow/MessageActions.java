@@ -166,7 +166,9 @@ final class MessageActions {
         bar.setX(clamp(outgoing ? right - barW : left, margin, width - margin - barW));
         bar.setY(barY);
         card.setX(clamp(outgoing ? right - cardW : left, margin, width - margin - cardW));
-        card.setY(cardY);
+        // setY() is translationY under the hood, so the slide-in animates around the final
+        // position instead of overwriting it.
+        float cardShift = cardY - card.getTop();
 
         bar.setPivotX(outgoing ? barW : 0);
         bar.setPivotY(barH);
@@ -174,8 +176,8 @@ final class MessageActions {
         bar.setScaleY(0.6f);
         bar.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220)
                 .setInterpolator(new OvershootInterpolator(1.4f)).start();
-        card.setTranslationY(-BaseActivity.dp(activity, 8));
-        card.animate().alpha(1f).translationY(0f).setDuration(180).start();
+        card.setTranslationY(cardShift - BaseActivity.dp(activity, 8));
+        card.animate().alpha(1f).translationY(cardShift).setDuration(180).start();
     }
 
     private static float clamp(float value, float min, float max) {
