@@ -43,6 +43,9 @@ public class CallActivity extends BaseActivity implements CallManager.Listener {
     static final String EXTRA_NAME = "name";
     static final String EXTRA_VIDEO = "video";
     static final String EXTRA_ACTION = "action";
+    /** A call to someone on the Nearby radar: their uid and the Nearby endpoint to signal over. */
+    static final String EXTRA_PEER_UID = "peer_uid";
+    static final String EXTRA_ENDPOINT_ID = "endpoint_id";
 
     /** Start calling the other member of the chat. */
     static final String ACTION_START = "start";
@@ -127,6 +130,17 @@ public class CallActivity extends BaseActivity implements CallManager.Listener {
         activity.startActivity(intent(activity, chatId, name, video, ACTION_START));
     }
 
+    /** Calls a person found on the Nearby radar; works without internet. */
+    static void startOutgoingNearby(Activity activity, String myUid, NearbyLink.Peer peer, boolean video) {
+        if (CallManager.isBusy()) {
+            Toast.makeText(activity, R.string.call_already_in_call, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        activity.startActivity(intent(activity, chatIdFor(myUid, peer.uid), peer.name, video, ACTION_START)
+                .putExtra(EXTRA_PEER_UID, peer.uid)
+                .putExtra(EXTRA_ENDPOINT_ID, peer.endpointId));
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -191,9 +205,14 @@ public class CallActivity extends BaseActivity implements CallManager.Listener {
         String chatId = intent.getStringExtra(EXTRA_CHAT_ID);
         String name = intent.getStringExtra(EXTRA_NAME);
         boolean video = intent.getBooleanExtra(EXTRA_VIDEO, false);
+        String peerUid = intent.getStringExtra(EXTRA_PEER_UID);
+        String endpointId = intent.getStringExtra(EXTRA_ENDPOINT_ID);
+        boolean nearby = peerUid != null && endpointId != null;
         if (ACTION_START.equals(action) && chatId != null && !CallManager.isBusy()) {
-            withPermissions(video, () -> {
-                if (CallManager.startOutgoing(this, chatId, name == null ? "" : name, video)) {
+            withPermissions(video, nearby, () -> {
+                String otherName = name == null ? "" : name;
+                if (nearby ? CallManager.startOutgoingNearby(this, peerUid, endpointId, otherName, video)
+                        : CallManager.startOutgoing(this, chatId, otherName, video)) {
                     CallService.start(this);
                 } else {
                     Toast.makeText(this, R.string.call_failed, Toast.LENGTH_SHORT).show();
@@ -209,17 +228,22 @@ public class CallActivity extends BaseActivity implements CallManager.Listener {
     private void accept() {
         CallManager.Call call = CallManager.current();
         if (call == null || call.state != CallManager.State.INCOMING) return;
-        withPermissions(call.video, () -> {
+        withPermissions(call.video, call.nearby, () -> {
             CallManager.accept();
             CallService.start(this);
         });
     }
 
     /** Microphone (and camera for video) are needed; notifications are nice to have. */
-    private void withPermissions(boolean video, Runnable then) {
+    private void withPermissions(boolean video, boolean nearby, Runnable then) {
         List<String> missing = new ArrayList<>();
         if (!granted(Manifest.permission.RECORD_AUDIO)) missing.add(Manifest.permission.RECORD_AUDIO);
         if (video && !granted(Manifest.permission.CAMERA)) missing.add(Manifest.permission.CAMERA);
+        // Android 17: a nearby call talks to the other phone over the local network.
+        if (nearby && Build.VERSION.SDK_INT >= NearbyActivity.LOCAL_NETWORK_SDK
+                && !granted(NearbyActivity.ACCESS_LOCAL_NETWORK)) {
+            missing.add(NearbyActivity.ACCESS_LOCAL_NETWORK);
+        }
         if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
             missing.add(Manifest.permission.POST_NOTIFICATIONS);
         }

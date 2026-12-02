@@ -5,6 +5,9 @@ import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -38,14 +41,21 @@ import org.webrtc.VideoSource;
 import org.webrtc.VideoTrack;
 import org.webrtc.audio.JavaAudioDeviceModule;
 
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * One WebRTC peer connection with the local microphone (and camera for video calls), plus
  * the phone's audio routing. Signaling is not done here: {@link CallManager} moves the
- * offer, answer and ICE candidates through Firestore. Every callback arrives on the main thread.
+ * offer, answer and ICE candidates through its {@link CallSignaling}. Every callback arrives on the main thread.
  */
 final class CallSession {
 
@@ -67,6 +77,9 @@ final class CallSession {
     private static EglBase egl;
     @Nullable
     private static PeerConnectionFactory factory;
+    /** For a phone that is the hotspot of a nearby call, see {@link #hostsLocalNetwork}. */
+    @Nullable
+    private static PeerConnectionFactory localFactory;
 
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -104,12 +117,16 @@ final class CallSession {
     private boolean disposed;
     private int savedAudioMode = AudioManager.MODE_NORMAL;
 
-    CallSession(Context context, boolean video, Events events) {
+    /**
+     * @param local use WebRTC's own list of network interfaces instead of Android's, so the
+     *              hotspot interface (which Android doesn't report as a network) is used too
+     */
+    CallSession(Context context, boolean video, boolean local, Events events) {
         this.context = context.getApplicationContext();
         this.video = video;
         this.events = events;
         this.audioManager = this.context.getSystemService(AudioManager.class);
-        PeerConnectionFactory f = factory(this.context);
+        PeerConnectionFactory f = factory(this.context, local);
 
         PeerConnection.RTCConfiguration config = new PeerConnection.RTCConfiguration(iceServers());
         config.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN;
@@ -133,12 +150,17 @@ final class CallSession {
         return egl.getEglBaseContext();
     }
 
-    private static synchronized PeerConnectionFactory factory(Context context) {
-        if (factory != null) return factory;
-        PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions
-                .builder(context).createInitializationOptions());
+    private static synchronized PeerConnectionFactory factory(Context context, boolean local) {
+        if (local ? localFactory != null : factory != null) return local ? localFactory : factory;
+        if (factory == null && localFactory == null) {
+            PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions
+                    .builder(context).createInitializationOptions());
+        }
         EglBase.Context gl = eglContext();
-        factory = PeerConnectionFactory.builder()
+        PeerConnectionFactory.Options options = new PeerConnectionFactory.Options();
+        options.disableNetworkMonitor = local;
+        PeerConnectionFactory created = PeerConnectionFactory.builder()
+                .setOptions(options)
                 .setAudioDeviceModule(JavaAudioDeviceModule.builder(context)
                         .setUseHardwareAcousticEchoCanceler(true)
                         .setUseHardwareNoiseSuppressor(true)
@@ -146,7 +168,42 @@ final class CallSession {
                 .setVideoEncoderFactory(new DefaultVideoEncoderFactory(gl, true, true))
                 .setVideoDecoderFactory(new DefaultVideoDecoderFactory(gl))
                 .createPeerConnectionFactory();
-        return factory;
+        if (local) {
+            localFactory = created;
+        } else {
+            factory = created;
+        }
+        return created;
+    }
+
+    /**
+     * True when this phone has a private IPv4 address on an interface Android doesn't list as a
+     * network, which is what a running Wi-Fi hotspot looks like. WebRTC normally ignores such
+     * interfaces, so a call to a phone joined to this hotspot would find no route.
+     */
+    @SuppressWarnings("deprecation") // getAllNetworks: still the simplest way to list every network
+    static boolean hostsLocalNetwork(Context context) {
+        try {
+            Set<String> known = new HashSet<>();
+            ConnectivityManager cm = context.getSystemService(ConnectivityManager.class);
+            if (cm != null) {
+                for (Network network : cm.getAllNetworks()) {
+                    LinkProperties link = cm.getLinkProperties(network);
+                    if (link != null && link.getInterfaceName() != null) known.add(link.getInterfaceName());
+                }
+            }
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces != null && interfaces.hasMoreElements()) {
+                NetworkInterface nif = interfaces.nextElement();
+                if (known.contains(nif.getName()) || !nif.isUp() || nif.isLoopback()) continue;
+                for (InetAddress address : Collections.list(nif.getInetAddresses())) {
+                    if (address instanceof Inet4Address && address.isSiteLocalAddress()) return true;
+                }
+            }
+        } catch (SocketException | RuntimeException e) {
+            // Can't tell: behave like a normal call.
+        }
+        return false;
     }
 
     /** Free Google STUN, plus an optional TURN relay from local.properties (see app/build.gradle.kts). */

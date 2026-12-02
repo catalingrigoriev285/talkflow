@@ -349,4 +349,27 @@
     <string name="storage_keep_forever">Forever</string>
     <string name="storage_no_limit">No limit</string>
     <string name="storage_limits_hint">Photos, videos, voice messages and files you haven\'t opened for longer than this are removed from the device, oldest first when the cache is full. They stay in the cloud and download again when you need them.</string>
+
+    <!-- Nearby (radar) -->
+    <string name="nav_nearby">Nearby</string>
+    <string name="nearby_title">Nearby</string>
+    <string name="nearby_me">You</string>
+    <string name="nearby_searching">Looking for people nearby…</string>
+    <string name="nearby_found">Tap a person to message or call</string>
+    <string name="nearby_hint">Ask your friend to open Nearby in Talkflow too. Calls from here work without internet when both phones are on the same Wi‑Fi, or one is connected to the other\'s hotspot.</string>
+    <string name="nearby_permission_title">Allow Talkflow to find nearby devices</string>
+    <string name="nearby_permission_hint">Talkflow uses Bluetooth and Wi‑Fi to find people around you. You are visible to others only while this screen is open.</string>
+    <string name="nearby_allow">Allow</string>
+    <string name="nearby_open_settings">Open settings</string>
+    <string name="nearby_bluetooth_off">Turn on Bluetooth to find more people nearby.</string>
+    <string name="nearby_location_off">Turn on Location: this Android version needs it to find nearby devices.</string>
+    <string name="nearby_error">Couldn\'t start searching</string>
+    <string name="nearby_error_hint">Check that Bluetooth and Wi‑Fi are turned on, then try again.</string>
+    <string name="nearby_retry">Try again</string>
+    <string name="nearby_peer_subtitle">Found nearby · name not verified</string>
+    <string name="nearby_message">Message</string>
+    <string name="nearby_no_network_title">Couldn\'t connect the call</string>
+    <string name="nearby_no_network_message">For a call without internet the two phones need a shared network. Connect both to the same Wi‑Fi, or turn on the hotspot on one phone and join it from the other, then call again.</string>
+    <string name="call_nearby_no_network">No shared network with this phone</string>
+    <string name="call_nearby_lost">Lost the nearby connection</string>
 </resources>

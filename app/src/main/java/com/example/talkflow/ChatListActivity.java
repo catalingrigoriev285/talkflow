@@ -229,6 +229,8 @@ public class ChatListActivity extends BaseActivity {
                 openSavedMessages();
             } else if (id == R.id.nav_calls) {
                 startActivity(new Intent(this, CallsActivity.class));
+            } else if (id == R.id.nav_nearby) {
+                startActivity(new Intent(this, NearbyActivity.class));
             } else if (id == R.id.nav_invite) {
                 inviteFriends();
             }

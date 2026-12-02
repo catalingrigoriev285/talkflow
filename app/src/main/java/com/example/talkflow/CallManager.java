@@ -21,16 +21,9 @@ import androidx.annotation.StringRes;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.DocumentChange;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldPath;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.ListenerRegistration;
-import com.google.firebase.firestore.SetOptions;
-import com.google.firebase.firestore.WriteBatch;
 
 import org.webrtc.IceCandidate;
 import org.webrtc.PeerConnection;
@@ -38,15 +31,20 @@ import org.webrtc.SessionDescription;
 import org.webrtc.VideoTrack;
 
 import java.util.Date;
+import org.json.JSONObject;
+
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The one call in progress, for the whole process (so the call screen can close and reopen).
  *
- * <p>Signaling goes through Firestore, which works on the free Spark plan:
+ * <p>The setup messages travel through a {@link CallSignaling}: Firestore for normal calls,
+ * or a Nearby Connections link for calls started from the Nearby radar (no internet needed).
+ * Through Firestore, which works on the free Spark plan:
  * <ul>
  *   <li>The caller writes {@code chats/{chatId}/calls/{callId}} (status "ringing" and the SDP
  *   offer) and a ring marker {@code chats/{chatId}.call}. ICE candidates go to the call's
@@ -67,7 +65,7 @@ final class CallManager {
     }
 
     static final String CALLS = "calls";
-    private static final String TAG = "TalkflowCall";
+    static final String TAG = "TalkflowCall";
     static final String CANDIDATES = "candidates";
 
     // calls/{id}.status
@@ -95,6 +93,8 @@ final class CallManager {
     /** Ring markers older than this are leftovers (e.g. the caller's app died) and are ignored. */
     private static final long RING_FRESH_MS = 60_000;
     private static final long RECONNECT_TIMEOUT_MS = 15_000;
+    /** A nearby call that can't connect this long after it was answered has no shared network. */
+    private static final long NEARBY_CONNECT_TIMEOUT_MS = 20_000;
     /** "Call ended" stays on screen this long. */
     private static final long ENDED_LINGER_MS = 1_500;
 
@@ -105,7 +105,9 @@ final class CallManager {
         final String otherUid;
         final boolean outgoing;
         final boolean video;
-        final DocumentReference ref;
+        final CallSignaling signaling;
+        /** Started from the Nearby radar: signaling over the Nearby link, works offline. */
+        final boolean nearby;
         String otherName;
         State state;
         /** The callee's phone got the call ("Ringing…" instead of "Calling…"). */
@@ -118,17 +120,13 @@ final class CallManager {
         @Nullable
         CallSession session;
         @Nullable
-        ListenerRegistration callListener;
-        @Nullable
-        ListenerRegistration candidateListener;
-        @Nullable
         SessionDescription remoteOffer;
         boolean acceptRequested;
         boolean answerApplied;
         long disconnectedAt;
 
         Call(String chatId, String callId, String myUid, String otherUid, String otherName,
-             boolean outgoing, boolean video) {
+             boolean outgoing, boolean video, CallSignaling signaling, boolean nearby) {
             this.chatId = chatId;
             this.callId = callId;
             this.myUid = myUid;
@@ -137,8 +135,8 @@ final class CallManager {
             this.outgoing = outgoing;
             this.video = video;
             this.state = outgoing ? State.OUTGOING : State.INCOMING;
-            this.ref = FirebaseFirestore.getInstance().collection(BaseActivity.CHATS).document(chatId)
-                    .collection(CALLS).document(callId);
+            this.signaling = signaling;
+            this.nearby = nearby;
         }
 
         boolean isMuted() {
@@ -185,6 +183,8 @@ final class CallManager {
     private static Vibrator vibrator;
     @Nullable
     private static ToneGenerator ringback;
+    /** A nearby call just failed for lack of a shared network; the Nearby screen explains why. */
+    private static boolean nearbyNetworkHint;
 
     private CallManager() {
     }
@@ -212,45 +212,37 @@ final class CallManager {
         app = context.getApplicationContext();
         String otherUid = BaseActivity.otherMember(chatId, me.getUid());
         if (otherUid.equals(me.getUid())) return false; // Saved Messages
-        FirebaseFirestore db = FirebaseFirestore.getInstance();
-        DocumentReference chatRef = db.collection(BaseActivity.CHATS).document(chatId);
-        String callId = chatRef.collection(CALLS).document().getId();
-        Call call = new Call(chatId, callId, me.getUid(), otherUid, otherName, true, video);
-        current = call;
+        String callId = FirestoreSignaling.newCallId(chatId);
+        Call call = new Call(chatId, callId, me.getUid(), otherUid, otherName, true, video,
+                new FirestoreSignaling(chatId, callId), false);
         HANDLED.add(callId);
+        ring(call, BaseActivity.myName(me));
+        return true;
+    }
 
-        Map<String, Object> callDoc = new HashMap<>();
-        callDoc.put("callerId", me.getUid());
-        callDoc.put("calleeId", otherUid);
-        callDoc.put("video", video);
-        callDoc.put("status", RINGING);
-        callDoc.put("createdAt", FieldValue.serverTimestamp());
+    /**
+     * Starts calling a person found on the Nearby radar, over the Nearby link {@code endpointId}.
+     * Needs no internet; the two phones must share a Wi-Fi network or hotspot for the media.
+     */
+    static boolean startOutgoingNearby(Context context, String peerUid, String endpointId,
+                                       String otherName, boolean video) {
+        FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+        if (me == null || isBusy() || peerUid.equals(me.getUid())) return false;
+        app = context.getApplicationContext();
+        String callId = UUID.randomUUID().toString();
+        Call call = new Call(BaseActivity.chatIdFor(me.getUid(), peerUid), callId, me.getUid(), peerUid,
+                otherName, true, video, new NearbySignaling(endpointId), true);
+        ring(call, BaseActivity.myName(me));
+        return true;
+    }
 
-        Map<String, Object> marker = new HashMap<>();
-        marker.put("id", callId);
-        marker.put("callerId", me.getUid());
-        marker.put("video", video);
-        marker.put("startedAt", FieldValue.serverTimestamp());
-        Map<String, Object> names = new HashMap<>();
-        names.put(me.getUid(), BaseActivity.myName(me));
-        if (otherName != null && !otherName.isEmpty()) names.put(otherUid, otherName);
-        Map<String, Object> chat = new HashMap<>();
-        chat.put("members", BaseActivity.membersFor(me.getUid(), otherUid));
-        chat.put("names", names);
-        chat.put("call", marker);
-
-        WriteBatch batch = db.batch();
-        batch.set(call.ref, callDoc);
-        batch.set(chatRef, chat, SetOptions.merge());
-        batch.commit().addOnFailureListener(e -> {
-            Log.w(TAG, "Could not create the call (are the latest firestore.rules deployed?)", e);
-            end(call, ENDED, refused(e) ? R.string.call_refused : R.string.call_failed, false);
-        });
-
-        call.session = new CallSession(app, video, new SessionEvents(call));
+    private static void ring(Call call, String myName) {
+        current = call;
+        call.signaling.invite(call, myName);
+        call.session = newSession(call);
         call.session.createOffer();
-        listenToCall(call);
-        listenToCandidates(call);
+        call.signaling.listen(call);
+        call.signaling.listenCandidates(call);
         startRingback();
         MAIN.postDelayed(() -> {
             if (current == call && call.state == State.OUTGOING) {
@@ -258,7 +250,12 @@ final class CallManager {
             }
         }, RING_TIMEOUT_MS);
         notifyChanged();
-        return true;
+    }
+
+    private static CallSession newSession(Call call) {
+        // A phone that is the hotspot for a nearby call needs WebRTC's own interface list.
+        boolean local = call.nearby && CallSession.hostsLocalNetwork(app);
+        return new CallSession(app, call.video, local, new SessionEvents(call));
     }
 
     // ---- Incoming -------------------------------------------------------------------------
@@ -292,14 +289,19 @@ final class CallManager {
         boolean video = Boolean.TRUE.equals(marker.get("video"));
         String name = nameOf(chat, callerId);
         if (name == null) name = SettingsActivity.localized(app).getString(R.string.app_name);
-        Call call = new Call(chat.getId(), id, myUid, callerId, name, false, video);
         if (isBusy()) {
-            call.ref.update("status", BUSY, "endedAt", FieldValue.serverTimestamp());
+            FirestoreSignaling.busy(chat.getId(), id);
             return;
         }
+        ringIncoming(new Call(chat.getId(), id, myUid, callerId, name, false, video,
+                new FirestoreSignaling(chat.getId(), id), false));
+    }
+
+    private static void ringIncoming(Call call) {
+        boolean video = call.video;
         current = call;
-        call.ref.update("ringing", true);
-        listenToCall(call);
+        call.signaling.sendRinging(call);
+        call.signaling.listen(call);
         startRinging();
         TalkflowMessagingService.showIncomingCall(app, call);
         if (MessageNotifier.appInForeground) {
@@ -315,6 +317,76 @@ final class CallManager {
         notifyChanged();
     }
 
+    /** {@link NearbyLink} got a call invite from the phone behind {@code endpointId}. */
+    static void onNearbyInvite(Context context, String endpointId, String peerUid, String name,
+                               String callId, boolean video) {
+        FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+        if (me == null || peerUid.equals(me.getUid()) || !HANDLED.add(callId)) return;
+        if (HANDLED.size() > 50) HANDLED.remove(HANDLED.iterator().next());
+        app = context.getApplicationContext();
+        Call mine = current;
+        // Both of us pressed call at the same moment: the call of the lower uid goes ahead.
+        boolean crossed = mine != null && mine.nearby && mine.outgoing && mine.state == State.OUTGOING
+                && mine.otherUid.equals(peerUid);
+        if (crossed && me.getUid().compareTo(peerUid) < 0) return; // they will answer mine
+        if (isBusy() && !crossed) {
+            NearbySignaling.busy(endpointId, callId);
+            return;
+        }
+        if (name.isEmpty()) name = SettingsActivity.localized(app).getString(R.string.app_name);
+        NearbySignaling signaling = new NearbySignaling(endpointId);
+        Call call = new Call(BaseActivity.chatIdFor(me.getUid(), peerUid), callId, me.getUid(), peerUid,
+                name, false, video, signaling, true);
+        if (crossed) {
+            // Drop my own attempt quietly and answer theirs straight away.
+            mine.state = State.ENDED;
+            stopRingback();
+            mine.signaling.close(mine);
+            if (mine.session != null) {
+                mine.session.dispose();
+                mine.session = null;
+            }
+            NearbyLink.hold(endpointId); // closing my attempt released the shared link
+            current = call;
+            call.signaling.sendRinging(call);
+            accept();
+            return;
+        }
+        ringIncoming(call);
+    }
+
+    /** A signaling message for the nearby call {@code callId} (main thread). */
+    static void onNearbyMessage(String endpointId, String callId, String type, JSONObject message) {
+        Call call = current;
+        if (call == null || !call.nearby || call.state == State.ENDED || !call.callId.equals(callId)
+                || !(call.signaling instanceof NearbySignaling)) {
+            return;
+        }
+        NearbySignaling signaling = (NearbySignaling) call.signaling;
+        if (signaling.endpointId.equals(endpointId)) signaling.onMessage(call, type, message);
+    }
+
+    /** The Nearby link dropped. A connected call goes on; one still being set up can't. */
+    static void onNearbyLinkLost(String endpointId) {
+        Call call = current;
+        if (call == null || !call.nearby || !(call.signaling instanceof NearbySignaling)
+                || !((NearbySignaling) call.signaling).endpointId.equals(endpointId)) {
+            return;
+        }
+        if (call.state == State.OUTGOING || call.state == State.CONNECTING) {
+            end(call, ENDED, R.string.call_nearby_lost, false);
+        } else if (call.state == State.INCOMING) {
+            end(call, CANCELLED, R.string.call_missed, false);
+        }
+    }
+
+    /** True once after a nearby call failed because the phones share no network. */
+    static boolean consumeNearbyNetworkHint() {
+        boolean hint = nearbyNetworkHint;
+        nearbyNetworkHint = false;
+        return hint;
+    }
+
     /** Answers the ringing call. The call screen asks for the microphone/camera first. */
     static void accept() {
         Call call = current;
@@ -323,9 +395,10 @@ final class CallManager {
         TalkflowMessagingService.cancelIncomingCall(app);
         call.acceptRequested = true;
         call.state = State.CONNECTING;
-        call.session = new CallSession(app, call.video, new SessionEvents(call));
-        listenToCandidates(call);
+        call.session = newSession(call);
+        call.signaling.listenCandidates(call);
         if (call.remoteOffer != null) applyOffer(call);
+        watchConnecting(call);
         notifyChanged();
     }
 
@@ -353,9 +426,7 @@ final class CallManager {
             return;
         }
         TalkflowMessagingService.cancelIncomingCall(context);
-        FirebaseFirestore.getInstance().collection(BaseActivity.CHATS).document(chatId)
-                .collection(CALLS).document(callId)
-                .update("status", DECLINED, "endedAt", FieldValue.serverTimestamp());
+        FirestoreSignaling.decline(chatId, callId);
     }
 
     // ---- Controls -------------------------------------------------------------------------
@@ -378,7 +449,7 @@ final class CallManager {
         Call call = current;
         if (call == null || call.session == null) return;
         call.session.setCameraOn(on);
-        call.ref.update(FieldPath.of("cameraOff", call.myUid), !on);
+        call.signaling.sendCameraOff(call, !on);
         notifyChanged();
     }
 
@@ -390,68 +461,31 @@ final class CallManager {
 
     // ---- Signaling ------------------------------------------------------------------------
 
-    private static void listenToCall(Call call) {
-        call.callListener = call.ref.addSnapshotListener((doc, e) -> {
-            if (e != null) Log.w(TAG, "Call listener failed", e);
-            if (current != call || call.state == State.ENDED || doc == null || !doc.exists()) return;
-            String status = doc.getString("status");
-            call.remoteCameraOff = Boolean.TRUE.equals(doc.getBoolean("cameraOff." + call.otherUid));
-            if (call.outgoing) {
-                call.ringingRemotely = Boolean.TRUE.equals(doc.getBoolean("ringing"));
-                String answer = doc.getString("answer");
-                if (ACCEPTED.equals(status) && answer != null && !call.answerApplied && call.session != null) {
-                    call.answerApplied = true;
-                    call.state = State.CONNECTING;
-                    stopRingback();
-                    call.session.setRemoteDescription(new SessionDescription(SessionDescription.Type.ANSWER, answer));
-                } else if (DECLINED.equals(status)) {
-                    end(call, DECLINED, R.string.call_declined, false);
-                    return;
-                } else if (BUSY.equals(status)) {
-                    end(call, BUSY, R.string.call_busy, false);
-                    return;
-                } else if (ENDED.equals(status)) {
-                    end(call, ENDED, R.string.call_ended, false);
-                    return;
-                }
-            } else {
-                String offer = doc.getString("offer");
-                if (offer != null && call.remoteOffer == null) {
-                    call.remoteOffer = new SessionDescription(SessionDescription.Type.OFFER, offer);
-                    if (call.acceptRequested) applyOffer(call);
-                }
-                if (CANCELLED.equals(status) || ENDED.equals(status)) {
-                    end(call, ENDED, call.connectedAt > 0 ? R.string.call_ended : R.string.call_missed, false);
-                    return;
-                }
-                if (!call.acceptRequested && !RINGING.equals(status)) {
-                    // Answered or declined on another device of this account, or a leftover.
-                    end(call, ENDED, R.string.call_ended, false);
-                    return;
-                }
+    /** Caller: the callee accepted and sent their SDP answer. */
+    static void applyAnswer(Call call, String answer) {
+        if (call.session == null) return;
+        call.answerApplied = true;
+        call.state = State.CONNECTING;
+        stopRingback();
+        call.session.setRemoteDescription(new SessionDescription(SessionDescription.Type.ANSWER, answer));
+        watchConnecting(call);
+    }
+
+    /**
+     * Offline, two phones without a common network produce no usable ICE candidates and WebRTC
+     * may never report a failure, so a nearby call gets a deadline to connect.
+     */
+    private static void watchConnecting(Call call) {
+        if (!call.nearby) return;
+        MAIN.postDelayed(() -> {
+            if (current == call && call.state == State.CONNECTING && call.connectedAt == 0) {
+                nearbyNetworkHint = true;
+                end(call, ENDED, R.string.call_nearby_no_network, true);
             }
-            notifyChanged();
-        });
+        }, NEARBY_CONNECT_TIMEOUT_MS);
     }
 
-    private static void listenToCandidates(Call call) {
-        call.candidateListener = call.ref.collection(CANDIDATES)
-                .whereEqualTo("senderId", call.otherUid)
-                .addSnapshotListener((snapshot, e) -> {
-                    if (e != null) Log.w(TAG, "Candidate listener failed", e);
-                    if (snapshot == null || call.session == null || call.state == State.ENDED) return;
-                    for (DocumentChange change : snapshot.getDocumentChanges()) {
-                        if (change.getType() != DocumentChange.Type.ADDED) continue;
-                        DocumentSnapshot d = change.getDocument();
-                        String sdp = d.getString("sdp");
-                        Long index = d.getLong("sdpMLineIndex");
-                        if (sdp == null || index == null) continue;
-                        call.session.addRemoteCandidate(new IceCandidate(d.getString("sdpMid"), index.intValue(), sdp));
-                    }
-                });
-    }
-
-    private static void applyOffer(Call call) {
+    static void applyOffer(Call call) {
         if (call.answerApplied || call.session == null || call.remoteOffer == null) return;
         call.answerApplied = true;
         call.session.setRemoteDescription(call.remoteOffer); // CallSession answers it
@@ -469,23 +503,16 @@ final class CallManager {
         public void onLocalDescription(SessionDescription sdp) {
             if (call.state == State.ENDED) return;
             if (call.outgoing) {
-                call.ref.update("offer", sdp.description);
+                call.signaling.sendOffer(call, sdp.description);
             } else {
-                call.ref.update("answer", sdp.description, "status", ACCEPTED,
-                        "answeredAt", FieldValue.serverTimestamp());
+                call.signaling.sendAnswer(call, sdp.description);
             }
         }
 
         @Override
         public void onLocalCandidate(IceCandidate candidate) {
             if (call.state == State.ENDED) return;
-            Map<String, Object> doc = new HashMap<>();
-            doc.put("senderId", call.myUid);
-            doc.put("sdp", candidate.sdp);
-            doc.put("sdpMid", candidate.sdpMid);
-            doc.put("sdpMLineIndex", candidate.sdpMLineIndex);
-            doc.put("createdAt", FieldValue.serverTimestamp());
-            call.ref.collection(CANDIDATES).add(doc);
+            call.signaling.sendCandidate(call, candidate);
         }
 
         @Override
@@ -514,8 +541,9 @@ final class CallManager {
                 case FAILED:
                     // Never connected: the networks blocked a direct connection (a TURN relay fixes this).
                     Log.w(TAG, "ICE failed, connected before: " + (call.connectedAt > 0));
+                    if (call.nearby && call.connectedAt == 0) nearbyNetworkHint = true;
                     end(call, ENDED, call.connectedAt > 0 ? R.string.call_connection_lost
-                            : R.string.call_unreachable, true);
+                            : call.nearby ? R.string.call_nearby_no_network : R.string.call_unreachable, true);
                     break;
                 default:
                     break;
@@ -537,19 +565,18 @@ final class CallManager {
     // ---- Ending ---------------------------------------------------------------------------
 
     /**
-     * Ends the call locally. {@code status} is the call's final status; it is written to
-     * Firestore when {@code write} is true (we ended it), not when the other side did.
+     * Ends the call locally. {@code status} is the call's final status; it is sent to the
+     * other side when {@code write} is true (we ended it), not when they did.
      */
-    private static void end(Call call, String status, @StringRes int reason, boolean write) {
+    static void end(Call call, String status, @StringRes int reason, boolean write) {
         if (call.state == State.ENDED) return;
-        if (write) call.ref.update("status", status, "endedAt", FieldValue.serverTimestamp());
+        if (write) call.signaling.sendStatus(call, status);
         boolean wasConnected = call.connectedAt > 0;
         call.state = State.ENDED;
         call.endReason = reason;
         stopRinging();
         stopRingback();
-        if (call.callListener != null) call.callListener.remove();
-        if (call.candidateListener != null) call.candidateListener.remove();
+        call.signaling.close(call);
         if (app != null) TalkflowMessagingService.cancelIncomingCall(app);
         notifyChanged(); // the call screen detaches its renderers before the tracks go away
         if (call.session != null) {
@@ -557,11 +584,7 @@ final class CallManager {
             call.session = null;
         }
         if (app != null) CallService.stop(app);
-        if (call.outgoing) {
-            FirebaseFirestore.getInstance().collection(BaseActivity.CHATS).document(call.chatId)
-                    .update(FieldPath.of("call"), FieldValue.delete());
-            writeLog(call, status, wasConnected);
-        }
+        if (call.outgoing) writeLog(call, status, wasConnected);
         MAIN.postDelayed(() -> {
             if (current == call) {
                 current = null;
@@ -597,11 +620,13 @@ final class CallManager {
                 : (call.video ? R.string.preview_video_call : R.string.preview_voice_call));
         DocumentReference chatRef = FirebaseFirestore.getInstance().collection(BaseActivity.CHATS)
                 .document(call.chatId);
-        // Only a missed call counts as unread, which makes MessageNotifier notify the callee.
-        MessageSender.send(app, chatRef, call.myUid, call.otherUid, fields, preview, null, null, missed);
+        // Only a missed call counts as unread, which makes MessageNotifier notify the callee. A
+        // nearby call may be logged hours later (when internet returns), so it never counts.
+        MessageSender.send(app, chatRef, call.myUid, call.otherUid, fields, preview, null, null,
+                missed && !call.nearby);
     }
 
-    private static void notifyChanged() {
+    static void notifyChanged() {
         if (listener != null) listener.onCallChanged();
         if (app != null) CallService.refresh(app);
     }
@@ -684,11 +709,6 @@ final class CallManager {
     }
 
     // ---- Helpers --------------------------------------------------------------------------
-
-    private static boolean refused(Exception e) {
-        return e instanceof FirebaseFirestoreException && ((FirebaseFirestoreException) e).getCode()
-                == FirebaseFirestoreException.Code.PERMISSION_DENIED;
-    }
 
     @Nullable
     private static String stringOf(@Nullable Object value) {

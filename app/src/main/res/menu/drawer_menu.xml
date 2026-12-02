@@ -10,6 +10,10 @@
             android:icon="@drawable/ic_call"
             android:title="@string/nav_calls" />
         <item
+            android:id="@+id/nav_nearby"
+            android:icon="@drawable/ic_nearby"
+            android:title="@string/nav_nearby" />
+        <item
             android:id="@+id/nav_saved"
             android:icon="@drawable/ic_bookmark"
             android:title="@string/nav_saved" />

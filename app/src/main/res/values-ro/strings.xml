@@ -348,4 +348,27 @@
     <string name="storage_keep_forever">Pentru totdeauna</string>
     <string name="storage_no_limit">Fără limită</string>
     <string name="storage_limits_hint">Fotografiile, videoclipurile, mesajele vocale și fișierele pe care nu le-ai deschis de mai mult timp decât atât sunt șterse de pe dispozitiv, cele mai vechi primele când memoria cache e plină. Rămân în cloud și se descarcă din nou când ai nevoie de ele.</string>
+
+    <!-- Nearby (radar) -->
+    <string name="nav_nearby">În apropiere</string>
+    <string name="nearby_title">În apropiere</string>
+    <string name="nearby_me">Tu</string>
+    <string name="nearby_searching">Se caută persoane în apropiere…</string>
+    <string name="nearby_found">Atinge o persoană pentru mesaj sau apel</string>
+    <string name="nearby_hint">Roagă-ți prietenul să deschidă și el „În apropiere” în Talkflow. Apelurile de aici funcționează fără internet când ambele telefoane sunt în aceeași rețea Wi‑Fi sau unul e conectat la hotspotul celuilalt.</string>
+    <string name="nearby_permission_title">Permite Talkflow să găsească dispozitive din apropiere</string>
+    <string name="nearby_permission_hint">Talkflow folosește Bluetooth și Wi‑Fi ca să găsească persoanele din jurul tău. Ești vizibil pentru ceilalți doar cât timp acest ecran e deschis.</string>
+    <string name="nearby_allow">Permite</string>
+    <string name="nearby_open_settings">Deschide setările</string>
+    <string name="nearby_bluetooth_off">Pornește Bluetooth ca să găsești mai multe persoane în apropiere.</string>
+    <string name="nearby_location_off">Pornește Locația: această versiune de Android are nevoie de ea ca să găsească dispozitive din apropiere.</string>
+    <string name="nearby_error">Căutarea nu a putut porni</string>
+    <string name="nearby_error_hint">Verifică dacă Bluetooth și Wi‑Fi sunt pornite, apoi încearcă din nou.</string>
+    <string name="nearby_retry">Încearcă din nou</string>
+    <string name="nearby_peer_subtitle">Găsit în apropiere · nume neverificat</string>
+    <string name="nearby_message">Mesaj</string>
+    <string name="nearby_no_network_title">Apelul nu s-a putut conecta</string>
+    <string name="nearby_no_network_message">Pentru un apel fără internet, cele două telefoane au nevoie de o rețea comună. Conectează-le pe amândouă la același Wi‑Fi sau pornește hotspotul pe un telefon și conectează-l pe celălalt la el, apoi sună din nou.</string>
+    <string name="call_nearby_no_network">Nicio rețea comună cu acest telefon</string>
+    <string name="call_nearby_lost">Conexiunea din apropiere s-a pierdut</string>
 </resources>

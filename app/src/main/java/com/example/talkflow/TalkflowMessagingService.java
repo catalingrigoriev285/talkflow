@@ -92,6 +92,7 @@ public class TalkflowMessagingService extends FirebaseMessagingService {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         CallManager.hangUp();
         CallService.stop(context);
+        NearbyLink.shutdown();
         Presence.write(false);
         MessageSyncService.stop(context);
         NotificationManagerCompat.from(context).cancelAll();
