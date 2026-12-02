@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
+import com.example.talkflow.constellation.Constellation;
 import com.example.talkflow.feed.Feed;
 import com.example.talkflow.media.MediaRepository;
 import com.example.talkflow.profile.Profiles;
@@ -31,6 +32,7 @@ public class PrivacySettingsActivity extends BaseActivity {
     private static final String PREFS = "talkflow_privacy";
     private static final String KEY_SHARE_TYPING = "share_typing";
     private static final String KEY_SHARE_ACTIVITY = "share_activity";
+    private static final String KEY_SHARE_CONNECTIONS = "share_connections";
 
     private FirebaseUser user;
     private Profiles.Privacy privacy = new Profiles.Privacy();
@@ -40,6 +42,7 @@ public class PrivacySettingsActivity extends BaseActivity {
     private MaterialSwitch findPhone;
     private MaterialSwitch shareTyping;
     private MaterialSwitch shareActivity;
+    private MaterialSwitch shareConnections;
     /** Ignore switch callbacks while showing the stored values. */
     private boolean binding;
 
@@ -80,6 +83,14 @@ public class PrivacySettingsActivity extends BaseActivity {
             if (!checked) Feed.deleteEvents(user.getUid());
         });
         findViewById(R.id.row_share_activity).setOnClickListener(v -> shareActivity.toggle());
+        shareConnections = findViewById(R.id.switch_share_connections);
+        shareConnections.setOnCheckedChangeListener((b, checked) -> {
+            if (binding) return;
+            change(p -> p.shareConnections = checked);
+            // Off takes the published list back at once; on, the chat list publishes it.
+            if (!checked) Constellation.unpublish(this, user.getUid());
+        });
+        findViewById(R.id.row_share_connections).setOnClickListener(v -> shareConnections.toggle());
         bind();
     }
 
@@ -109,9 +120,11 @@ public class PrivacySettingsActivity extends BaseActivity {
         findPhone.setChecked(privacy.findByPhone);
         shareTyping.setChecked(privacy.shareTyping);
         shareActivity.setChecked(privacy.shareActivity);
+        shareConnections.setChecked(privacy.shareConnections);
         binding = false;
         cacheShareTyping(this, privacy.shareTyping);
         cacheShareActivity(this, privacy.shareActivity);
+        cacheShareConnections(this, privacy.shareConnections);
     }
 
     /** Whether I share my typing, as last seen in my profile: the chat screen reads it on every key. */
@@ -133,6 +146,18 @@ public class PrivacySettingsActivity extends BaseActivity {
 
     public static void cacheShareActivity(Context context, boolean share) {
         if (share != shareActivity(context)) prefs(context).edit().putBoolean(KEY_SHARE_ACTIVITY, share).apply();
+    }
+
+    /**
+     * Whether the people I chat with may read who else I chat with (Friend Constellation), as
+     * last seen in my profile. Off unless turned on; read by {@link Constellation#publish}.
+     */
+    public static boolean shareConnections(Context context) {
+        return prefs(context).getBoolean(KEY_SHARE_CONNECTIONS, false);
+    }
+
+    public static void cacheShareConnections(Context context, boolean share) {
+        if (share != shareConnections(context)) prefs(context).edit().putBoolean(KEY_SHARE_CONNECTIONS, share).apply();
     }
 
     /** Forgets the cached choices (sign-out): the next account has its own. */

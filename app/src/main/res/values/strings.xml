@@ -634,4 +634,20 @@
     <string name="achievement_username_desc">Choose a username</string>
     <string name="achievement_status">In the mood</string>
     <string name="achievement_status_desc">Set a status</string>
+
+    <!-- Friend Constellation -->
+    <string name="nav_constellation">Constellation</string>
+    <string name="constellation_title">Friend Constellation</string>
+    <string name="constellation_description">Your friends as stars, with lines between those who chat with each other</string>
+    <string name="constellation_you">You</string>
+    <string name="constellation_empty">Your sky is still empty. Start a chat and your first star appears here.</string>
+    <string name="constellation_summary">Friends: %1$d · Connections: %2$d</string>
+    <string name="constellation_mutual">Also connected to: %1$s</string>
+    <string name="constellation_no_mutual">No connections to your other friends are known</string>
+    <string name="constellation_share_hint">A line joins two friends who chat with each other, if at least one of them shares their connections. You don\'t share yours.</string>
+    <string name="constellation_share_title">Share your connections?</string>
+    <string name="constellation_share_confirm">Share</string>
+    <string name="privacy_section_connections">Connections</string>
+    <string name="privacy_share_connections">Share my connections</string>
+    <string name="privacy_share_connections_hint">The people you chat with can see who else you chat with. It draws the lines in their Friend Constellation. Turning this off removes your list.</string>
 </resources>

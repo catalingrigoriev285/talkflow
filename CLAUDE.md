@@ -52,6 +52,7 @@ Classes are grouped into packages by feature. A member used from another package
 | `nearby` | `NearbyActivity`, `NearbyLink`, `NearbySignaling`, `RadarView`, `ShakeDetector` |
 | `stories` | `Stories`, `StoryViewerActivity`, `StoryComposeActivity` |
 | `feed` | `Feed`, `FeedActivity` |
+| `constellation` | `Constellation`, `ConstellationActivity`, `ConstellationView` |
 | `notifications` | `MessageNotifier`, `MessageCheckWorker`, `MessageSyncService`, `TalkflowMessagingService`, `BootReceiver` |
 | `profile` | `Profiles`, `Status`, `Presence`, `Phones`, `PhoneInput`, `ContactsActivity`, `ContactInfoActivity` |
 | `settings` | `SettingsActivity`, the notification / privacy / chat / data settings screens, `StorageUsageActivity`, `StorageCache`, `StorageBarView` |
@@ -112,6 +113,7 @@ stories/{uid}/items/{id}       type (image|video|text), text (≤ 700), bg (pale
                                width, height, durationMs, createdAt, expiresAt (client: now + 24 h)
 stories/{uid}/media/{id}       same shape as a chat's media
 stories/{uid}/views/{id}       {viewerUid: Timestamp}   (one doc per story item)
+constellations/{uid}           friends [uid, ...] (≤ 300), updatedAt   (only while the owner shares, see "Friend Constellation")
 feed/{uid}/items/{id}          type (photo|status|story|post), createdAt, text (≤ 700), emoji, until (status),
                                bg (text post), mediaId, width, height (photo post), expiresAt (events only);
                                ids: "photo", "status", {storyId} for events, auto id for posts
@@ -184,6 +186,15 @@ Long-press opens `MessageActions` (a dimmed dialog: quick-reaction bar above the
 - `StoryViewerActivity` (always dark; `VideoView` for videos): tap right/left, hold to pause, swipe down to close; goes on to the next person in the row. Replies and quick reactions (`MessageActions.QUICK`) are normal text messages sent with `MessageSender` that carry `story {ownerId, id, text}`; `MessageAdapter.bindReply` shows it in the reply quote and tapping it reopens the story (`ChatActivity.onStoryQuoteClick`). They don't call `ChatStats.noteSent` (the viewer has no chat snapshot). My own story shows the viewers (names from the cached chats query) and delete.
 - `StoryComposeActivity` (`showNewSheet`: Gallery / Camera / Video / Text) doesn't survive a process restart; it just closes.
 - There are no notifications for new stories.
+
+### Friend Constellation
+
+`ConstellationActivity` (drawer → Constellation; always dark) draws me in the middle, a star per person I have a chat with and a line between two of them who also chat with each other.
+
+- **Where the lines come from**: a chat is readable only by its two members, so a user who turns on `privacy.shareConnections` ("Share my connections", **off by default**; Privacy settings or the button on the screen, cached like `shareTyping`) publishes the uids they chat with in `constellations/{uid}`. It is readable by the people they have a chat with (`canSeeStories`, so each read also bills that `exists()`). A line is drawn when either friend lists the other. The list holds all their chat partners, so a modified client can read uids it doesn't know; the app only uses the ones that are also my friends. Nothing checks the list against the real chats.
+- **The owner's phone keeps the list**: `ChatListActivity.publishConnections` → `Constellation.publish`, only from a server snapshot and only when the list differs from the one this phone last wrote (SharedPreferences `talkflow_constellation`). Turning sharing off deletes the document (`unpublish`).
+- **Reading** (`Constellation.fetch`): one `get()` per friend for the 60 most recent chats, from the server at most every 6 hours per device and from the cache in between (a cache miss falls back to the server).
+- `Constellation.build` makes the graph and a force-directed layout seeded from the uids (the same friends give the same sky). `ConstellationView` is one custom `View` (no child views): pan, pinch-zoom, double-tap to reset, tap a star for a sheet with their shared connections and the chat. Star size = number of lines, brightness = how recently we wrote.
 
 ### Gifts and stickers
 

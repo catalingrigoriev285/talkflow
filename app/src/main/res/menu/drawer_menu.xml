@@ -14,6 +14,10 @@
             android:id="@+id/nav_nearby"
             android:icon="@drawable/ic_nearby"
             android:title="@string/nav_nearby" />
+        <item
+            android:id="@+id/nav_constellation"
+            android:icon="@drawable/ic_constellation"
+            android:title="@string/nav_constellation" />
         <!-- The action view is a dot, shown while there is activity I haven't looked at. -->
         <item
             android:id="@+id/nav_feed"

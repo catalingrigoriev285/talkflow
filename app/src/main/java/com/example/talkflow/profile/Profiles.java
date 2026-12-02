@@ -69,6 +69,11 @@ public final class Profiles {
         public boolean shareTyping;
         /** Activity feed: my new photo, status and stories are told to the people I chat with. */
         public boolean shareActivity = true;
+        /**
+         * Friend Constellation: the people I chat with can read who else I chat with
+         * (constellations/{uid}). Off unless turned on.
+         */
+        public boolean shareConnections;
 
         @SuppressWarnings("unchecked")
         public static Privacy from(@Nullable DocumentSnapshot userDoc) {
@@ -82,6 +87,7 @@ public final class Profiles {
             if (map.get("findByPhone") instanceof Boolean) p.findByPhone = (Boolean) map.get("findByPhone");
             if (map.get("shareTyping") instanceof Boolean) p.shareTyping = (Boolean) map.get("shareTyping");
             if (map.get("shareActivity") instanceof Boolean) p.shareActivity = (Boolean) map.get("shareActivity");
+            if (map.get("shareConnections") instanceof Boolean) p.shareConnections = (Boolean) map.get("shareConnections");
             return p;
         }
 
@@ -93,6 +99,7 @@ public final class Profiles {
             map.put("findByPhone", findByPhone);
             map.put("shareTyping", shareTyping);
             map.put("shareActivity", shareActivity);
+            map.put("shareConnections", shareConnections);
             return map;
         }
     }

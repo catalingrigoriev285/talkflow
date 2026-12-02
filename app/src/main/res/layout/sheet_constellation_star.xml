@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A star tapped in the Friend Constellation: who it is and who they are connected to. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/tf_background"
+    android:orientation="vertical"
+    android:paddingBottom="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="12dp">
+
+        <TextView
+            android:id="@+id/avatar"
+            style="@style/Talkflow.Avatar"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:textSize="18sp"
+            tools:backgroundTint="#65AADD"
+            tools:text="AJ" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:singleLine="true"
+                android:textColor="@color/tf_text_primary"
+                android:textSize="18sp"
+                tools:text="Alice Johnson" />
+
+            <TextView
+                android:id="@+id/connections"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="3"
+                android:textColor="@color/tf_text_secondary"
+                android:textSize="14sp"
+                tools:text="Also connected to: Bob, Carol" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/action_message"
+        style="@style/Talkflow.ActionRow"
+        android:text="@string/nearby_message"
+        app:drawableStartCompat="@drawable/ic_chat" />
+</LinearLayout>

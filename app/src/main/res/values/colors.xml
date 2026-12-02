@@ -56,4 +56,10 @@
 
     <!-- Stories: the ring around someone whose stories I have all seen. -->
     <color name="tf_story_seen">#C5CBD1</color>
+
+    <!-- Friend Constellation: a night sky in both themes. -->
+    <color name="tf_constellation_sky_top">#0B1026</color>
+    <color name="tf_constellation_sky_bottom">#1E1647</color>
+    <color name="tf_constellation_line">#7CC4FF</color>
+    <color name="tf_constellation_me">#FFD76A</color>
 </resources>

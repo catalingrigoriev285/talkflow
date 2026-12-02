@@ -127,6 +127,10 @@
             android:exported="false"
             android:parentActivityName=".chat.ChatListActivity" />
         <activity
+            android:name=".constellation.ConstellationActivity"
+            android:exported="false"
+            android:parentActivityName=".chat.ChatListActivity" />
+        <activity
             android:name=".feed.FeedActivity"
             android:exported="false"
             android:parentActivityName=".chat.ChatListActivity" />

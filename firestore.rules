@@ -190,6 +190,20 @@ service cloud.firestore {
       }
     }
 
+    // Friend Constellation: the uids a user chats with, published only by users who turned on
+    // "Share my connections". The people they chat with read it to learn which of their own
+    // friends are connected. The list isn't checked against the real chats (no server).
+    match /constellations/{uid} {
+      allow get: if canSeeStories(uid);
+      allow list: if false;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['friends', 'updatedAt'])
+        && request.resource.data.friends is list
+        && request.resource.data.friends.size() <= 300
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     // Activity feed: what the people I chat with see of me. Automatic events (a new profile
     // photo, a status, a story) run out; posts stay until their owner deletes them.
     match /feed/{uid} {

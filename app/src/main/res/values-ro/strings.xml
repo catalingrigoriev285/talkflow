@@ -644,4 +644,20 @@
     <string name="achievement_username_desc">Alege un nume de utilizator</string>
     <string name="achievement_status">În dispoziție</string>
     <string name="achievement_status_desc">Setează un status</string>
+
+    <!-- Friend Constellation -->
+    <string name="nav_constellation">Constelație</string>
+    <string name="constellation_title">Constelația prietenilor</string>
+    <string name="constellation_description">Prietenii tăi ca stele, cu linii între cei care vorbesc între ei</string>
+    <string name="constellation_you">Tu</string>
+    <string name="constellation_empty">Cerul tău e încă gol. Începe o conversație și prima ta stea apare aici.</string>
+    <string name="constellation_summary">Prieteni: %1$d · Conexiuni: %2$d</string>
+    <string name="constellation_mutual">Mai are legătură cu: %1$s</string>
+    <string name="constellation_no_mutual">Nu se cunosc legături cu ceilalți prieteni ai tăi</string>
+    <string name="constellation_share_hint">O linie unește doi prieteni care vorbesc între ei, dacă măcar unul dintre ei își distribuie conexiunile. Tu nu le distribui pe ale tale.</string>
+    <string name="constellation_share_title">Îți distribui conexiunile?</string>
+    <string name="constellation_share_confirm">Distribuie</string>
+    <string name="privacy_section_connections">Conexiuni</string>
+    <string name="privacy_share_connections">Distribuie conexiunile mele</string>
+    <string name="privacy_share_connections_hint">Persoanele cu care vorbești pot vedea cu cine mai vorbești. Așa se trasează liniile din Constelația prietenilor lor. Dezactivarea elimină lista ta.</string>
 </resources>

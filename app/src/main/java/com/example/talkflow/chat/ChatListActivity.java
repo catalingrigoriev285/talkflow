@@ -40,6 +40,8 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
 import com.example.talkflow.call.CallsActivity;
+import com.example.talkflow.constellation.Constellation;
+import com.example.talkflow.constellation.ConstellationActivity;
 import com.example.talkflow.feed.Feed;
 import com.example.talkflow.feed.FeedActivity;
 import com.example.talkflow.media.AvatarLoader;
@@ -286,8 +288,23 @@ public class ChatListActivity extends BaseActivity {
                     chatsSynced = !snapshot.getMetadata().isFromCache();
                     syncStoryMarkers();
                     syncFeedMarkers();
+                    publishConnections();
                     sortAndFilter(); // delivered receipts come from MessageNotifier's app-wide watcher
                 });
+    }
+
+    /**
+     * Keeps the list of people I chat with up to date for my friends' constellations, if I
+     * share it (see {@link Constellation}). Only from server data, and it writes only when
+     * the list changed.
+     */
+    private void publishConnections() {
+        if (!chatsSynced) return;
+        List<String> uids = new ArrayList<>();
+        for (Chat chat : allChats) {
+            if (!chat.saved) uids.add(chat.otherUid);
+        }
+        Constellation.publish(this, user.getUid(), uids);
     }
 
     /**
@@ -500,6 +517,8 @@ public class ChatListActivity extends BaseActivity {
                         Profiles.Privacy privacy = Profiles.Privacy.from(doc);
                         PrivacySettingsActivity.cacheShareTyping(this, privacy.shareTyping);
                         PrivacySettingsActivity.cacheShareActivity(this, privacy.shareActivity);
+                        PrivacySettingsActivity.cacheShareConnections(this, privacy.shareConnections);
+                        publishConnections();
                         AvatarLoader.noteVersion(user.getUid(), doc.getLong("photoVersion"));
                         bindDrawerHeader();
                     }
@@ -521,6 +540,8 @@ public class ChatListActivity extends BaseActivity {
                 startActivity(new Intent(this, CallsActivity.class));
             } else if (id == R.id.nav_nearby) {
                 startActivity(new Intent(this, NearbyActivity.class));
+            } else if (id == R.id.nav_constellation) {
+                startActivity(new Intent(this, ConstellationActivity.class));
             } else if (id == R.id.nav_feed) {
                 startActivity(new Intent(this, FeedActivity.class));
             } else if (id == R.id.nav_invite) {
