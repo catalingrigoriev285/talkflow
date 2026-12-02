@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One received gift: what it is, who sent it and, for the owner, hide / remove. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingTop="24dp"
+    android:paddingBottom="16dp">
+
+    <TextView
+        android:id="@+id/gift_preview_emoji"
+        android:layout_width="128dp"
+        android:layout_height="128dp"
+        android:contentDescription="@string/gift_play"
+        android:gravity="center"
+        android:textColor="@color/black"
+        android:textSize="64sp"
+        tools:background="@color/tf_primary"
+        tools:text="🌹" />
+
+    <TextView
+        android:id="@+id/gift_preview_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/tf_text_primary"
+        android:textSize="18sp"
+        tools:text="Rose" />
+
+    <TextView
+        android:id="@+id/gift_detail_from"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:paddingHorizontal="20dp"
+        android:textColor="@color/tf_text_secondary"
+        android:textSize="14sp"
+        tools:text="From Alice · 2 December 2026" />
+
+    <TextView
+        android:id="@+id/gift_detail_note"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:paddingHorizontal="24dp"
+        android:textColor="@color/tf_text_primary"
+        android:textSize="16sp"
+        android:visibility="gone"
+        tools:text="Happy birthday!"
+        tools:visibility="visible" />
+
+    <TextView
+        android:id="@+id/gift_detail_hide"
+        style="@style/Talkflow.ActionRow"
+        android:layout_marginTop="14dp"
+        android:visibility="gone"
+        app:drawableStartCompat="@drawable/ic_lock"
+        tools:text="Hide from my profile"
+        tools:visibility="visible" />
+
+    <TextView
+        android:id="@+id/gift_detail_remove"
+        style="@style/Talkflow.ActionRow"
+        android:text="@string/gift_remove"
+        android:textColor="@color/tf_danger"
+        android:visibility="gone"
+        app:drawableStartCompat="@drawable/ic_delete"
+        app:drawableTint="@color/tf_danger"
+        tools:visibility="visible" />
+</LinearLayout>

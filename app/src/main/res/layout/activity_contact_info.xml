@@ -88,15 +88,20 @@
                     tools:text="🎧 Working"
                     tools:visibility="visible" />
 
+                <!-- Four actions sharing the width, so they also fit a narrow phone. -->
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
-                    android:orientation="horizontal">
+                    android:baselineAligned="false"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp">
 
                     <LinearLayout
                         android:id="@+id/action_message"
-                        style="@style/Talkflow.InfoAction">
+                        style="@style/Talkflow.InfoAction"
+                        android:layout_width="0dp"
+                        android:layout_weight="1">
 
                         <ImageView
                             style="@style/Talkflow.InfoActionIcon"
@@ -111,7 +116,9 @@
                     <LinearLayout
                         android:id="@+id/action_call"
                         style="@style/Talkflow.InfoAction"
-                        android:layout_marginStart="12dp">
+                        android:layout_width="0dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1">
 
                         <ImageView
                             style="@style/Talkflow.InfoActionIcon"
@@ -126,7 +133,9 @@
                     <LinearLayout
                         android:id="@+id/action_video_call"
                         style="@style/Talkflow.InfoAction"
-                        android:layout_marginStart="12dp">
+                        android:layout_width="0dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1">
 
                         <ImageView
                             style="@style/Talkflow.InfoActionIcon"
@@ -136,6 +145,23 @@
                         <TextView
                             style="@style/Talkflow.InfoActionLabel"
                             android:text="@string/action_video" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/action_gift"
+                        style="@style/Talkflow.InfoAction"
+                        android:layout_width="0dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1">
+
+                        <ImageView
+                            style="@style/Talkflow.InfoActionIcon"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_gift" />
+
+                        <TextView
+                            style="@style/Talkflow.InfoActionLabel"
+                            android:text="@string/action_gift" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
@@ -183,6 +209,40 @@
                     android:drawableStart="@drawable/ic_call"
                     android:textIsSelectable="true"
                     tools:text="+1 234 567 8900" />
+            </LinearLayout>
+
+            <!-- The gifts this person received and shows; the card appears when there are any. -->
+            <LinearLayout
+                android:id="@+id/gifts_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <View style="@style/Talkflow.SectionGap" />
+
+                <LinearLayout
+                    android:id="@+id/gifts_open"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/tf_background"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:orientation="vertical"
+                    android:paddingBottom="14dp">
+
+                    <TextView
+                        android:id="@+id/gifts_title"
+                        style="@style/Talkflow.SectionHeader"
+                        tools:text="Gifts · 12" />
+
+                    <LinearLayout
+                        android:id="@+id/gifts_strip"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Streak and counts; ContactInfoActivity shows the card once something is known. -->

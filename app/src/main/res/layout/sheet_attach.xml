@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Attach menu: Gallery, Camera, Document. -->
+<!-- Attach menu: Gallery, Camera, Document, Gift. The options share the width, so four fit a narrow phone. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:baselineAligned="false"
     android:gravity="center"
     android:orientation="horizontal"
+    android:paddingHorizontal="8dp"
     android:paddingTop="20dp"
     android:paddingBottom="28dp">
 
     <LinearLayout
         android:id="@+id/attach_gallery"
-        style="@style/Talkflow.AttachOption">
+        style="@style/Talkflow.AttachOption"
+        android:layout_width="0dp"
+        android:layout_weight="1">
 
         <ImageView
             style="@style/Talkflow.AttachIcon"
@@ -25,7 +29,9 @@
 
     <LinearLayout
         android:id="@+id/attach_camera"
-        style="@style/Talkflow.AttachOption">
+        style="@style/Talkflow.AttachOption"
+        android:layout_width="0dp"
+        android:layout_weight="1">
 
         <ImageView
             style="@style/Talkflow.AttachIcon"
@@ -39,7 +45,9 @@
 
     <LinearLayout
         android:id="@+id/attach_document"
-        style="@style/Talkflow.AttachOption">
+        style="@style/Talkflow.AttachOption"
+        android:layout_width="0dp"
+        android:layout_weight="1">
 
         <ImageView
             style="@style/Talkflow.AttachIcon"
@@ -49,5 +57,21 @@
         <TextView
             style="@style/Talkflow.InfoActionLabel"
             android:text="@string/attach_document" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/attach_gift"
+        style="@style/Talkflow.AttachOption"
+        android:layout_width="0dp"
+        android:layout_weight="1">
+
+        <ImageView
+            style="@style/Talkflow.AttachIcon"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_gift" />
+
+        <TextView
+            style="@style/Talkflow.InfoActionLabel"
+            android:text="@string/attach_gift" />
     </LinearLayout>
 </LinearLayout>

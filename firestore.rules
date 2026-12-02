@@ -20,6 +20,12 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
+    // The id of my chat with this person, built like BaseActivity.chatIdFor (uids are ASCII,
+    // so the order is the same here and in Java).
+    function pairId(uid) {
+      return request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid;
+    }
+
     // Public profiles: readable one at a time by any signed-in user, never listed or queried
     // (so nobody can dump all accounts). People are found through usernames/ and lookups/.
     // Fields: name, username, bio, status, photoVersion, online, lastSeen, createdAt, privacy, and
@@ -60,8 +66,33 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Owner-only data: the phone number while it is hidden, and which chats the owner has
-    // pinned, muted or archived.
+    // Gifts a person received, shown on their profile. The id is the id of the gift message,
+    // and the entry must be written together with that message (getAfter), so only someone
+    // who really sent this gift in our chat can add it. The owner may hide or remove one;
+    // everyone else only sees the ones that aren't hidden (their query must say so).
+    match /users/{uid}/gifts/{giftId} {
+      function validGift(d) {
+        return d.keys().hasOnly(['gift', 'fromId', 'fromName', 'note', 'createdAt', 'hidden'])
+          && d.fromId == request.auth.uid
+          && d.hidden == false
+          && d.createdAt == request.time
+          && d.gift is string && d.gift.size() <= 32
+          && d.get('fromName', '') is string && d.get('fromName', '').size() <= 128
+          && d.get('note', '') is string && d.get('note', '').size() <= 200
+          && getAfter(/databases/$(database)/documents/chats/$(pairId(uid))/messages/$(giftId)).data.senderId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/chats/$(pairId(uid))/messages/$(giftId)).data.get('type', '') == 'gift'
+          && getAfter(/databases/$(database)/documents/chats/$(pairId(uid))/messages/$(giftId)).data.gift == d.gift
+          && !exists(/databases/$(database)/documents/chats/$(pairId(uid))/messages/$(giftId));
+      }
+      allow read: if signedIn() && (request.auth.uid == uid || resource.data.hidden == false);
+      allow create: if signedIn() && request.auth.uid != uid && validGift(request.resource.data);
+      allow update: if signedIn() && request.auth.uid == uid
+        && changedOnly(['hidden']) && request.resource.data.hidden is bool;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Owner-only data: the phone number while it is hidden, which chats the owner has
+    // pinned, muted or archived, and the coins for gifts (coins {balance, day}).
     match /private/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
@@ -104,11 +135,7 @@ service cloud.firestore {
     }
 
     // Stories: photos, short videos and texts that the people I chat with can see for a day.
-    // "People I chat with" = a chat document for the two of us exists. The id is built like
-    // BaseActivity.chatIdFor (uids are ASCII, so the order is the same here and in Java).
-    function pairId(uid) {
-      return request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid;
-    }
+    // "People I chat with" = a chat document for the two of us exists.
     function canSeeStories(uid) {
       return signedIn() && (request.auth.uid == uid
         || exists(/databases/$(database)/documents/chats/$(pairId(uid))));
@@ -204,8 +231,9 @@ service cloud.firestore {
           return d.keys().hasOnly(['senderId', 'createdAt', 'type', 'text', 'mediaId', 'mediaParts',
                                    'width', 'height', 'durationMs', 'fileName', 'fileSize',
                                    'mimeType', 'replyTo', 'callId', 'video', 'callStatus',
-                                   'forwarded', 'story'])
+                                   'forwarded', 'story', 'gift'])
             && d.get('forwarded', true) == true
+            && d.get('gift', '') is string && d.get('gift', '').size() <= 32
             && validStoryRef(d)
             && d.get('fileName', '') is string && d.get('fileName', '').size() <= 512
             && d.get('mimeType', '') is string && d.get('mimeType', '').size() <= 256
@@ -216,7 +244,11 @@ service cloud.firestore {
             && text is string && text.size() <= 4096
             && ((type == 'text' && text.size() > 0)
                 || (type in ['image', 'voice', 'file', 'video_note'] && d.mediaId is string)
-                || (type == 'call' && d.callId is string));
+                || (type == 'call' && d.callId is string)
+                // A gift names an item of the app's catalog; its text is the optional note.
+                || (type == 'gift' && d.gift is string && d.gift.size() > 0)
+                // A sticker is one big emoji, kept in the text.
+                || (type == 'sticker' && text.size() > 0 && text.size() <= 32));
         }
 
         function validReaction() {

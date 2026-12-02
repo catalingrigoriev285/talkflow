@@ -24,6 +24,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 
 import com.example.talkflow.BaseActivity;
+import com.example.talkflow.gifts.GiftsActivity;
 import com.example.talkflow.R;
 import com.example.talkflow.auth.LoginActivity;
 import com.example.talkflow.media.AvatarLoader;
@@ -105,6 +106,8 @@ public class SettingsActivity extends BaseActivity {
                 Toast.makeText(this, R.string.email_read_only, Toast.LENGTH_SHORT).show());
         findViewById(R.id.change_photo_fab).setOnClickListener(v -> choosePhoto());
 
+        findViewById(R.id.row_gifts).setOnClickListener(v ->
+                startActivity(GiftsActivity.intent(this, user.getUid(), null)));
         findViewById(R.id.row_data).setOnClickListener(v ->
                 startActivity(new Intent(this, DataStorageActivity.class)));
         findViewById(R.id.row_chat_settings).setOnClickListener(v ->

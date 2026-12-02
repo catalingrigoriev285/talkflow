@@ -34,6 +34,7 @@ import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
 import com.example.talkflow.call.CallActivity;
 import com.example.talkflow.call.CallManager;
+import com.example.talkflow.gifts.GiftCatalog;
 import com.example.talkflow.media.MediaRepository;
 import com.example.talkflow.media.VideoNotePlayer;
 import com.example.talkflow.media.VoicePlayer;
@@ -62,6 +63,10 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
         static final String FILE = "file";
         public static final String CALL = "call";
         static final String VIDEO_NOTE = "video_note";
+        /** A gift from the catalog ({@link GiftCatalog}); the text is the optional note. */
+        static final String GIFT = "gift";
+        /** One big emoji, kept in the text. */
+        static final String STICKER = "sticker";
 
         final int type;
         String id;
@@ -94,6 +99,8 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
         /** Call entries: voice or video, and how the call went ({@link CallManager}'s LOG_* values). */
         boolean video;
         String callStatus;
+        /** Gifts: the catalog id. */
+        String gift;
         /** A copy of a message from another chat. */
         boolean forwarded;
         /** The sender changed the text after sending. */
@@ -130,6 +137,8 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
         void onCallClick(Message message);
 
         void onVideoNoteClick(Message message);
+
+        void onGiftClick(Message message);
 
         /** A reaction chip under the message was tapped. */
         void onReactionClick(Message message, String emoji);
@@ -309,19 +318,24 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
 
         bindReply(h, m, context);
         boolean noteOnly = Message.VIDEO_NOTE.equals(m.kind);
-        boolean imageOnly = (Message.IMAGE.equals(m.kind) && !m.hasText()) || noteOnly;
-        if (noteOnly) {
-            // Circles float without a bubble, like Telegram; the time sits in a dark pill.
-            h.bubble.setBackground(null);
-        }
+        boolean gift = Message.GIFT.equals(m.kind);
+        boolean sticker = Message.STICKER.equals(m.kind);
+        // Circles, gifts and stickers float without a bubble, like Telegram; the time sits in a dark pill.
+        boolean bare = noteOnly || gift || sticker;
+        boolean imageOnly = (Message.IMAGE.equals(m.kind) && !m.hasText()) || bare;
+        if (bare) h.bubble.setBackground(null);
         bindImage(h, m, context);
         bindVideoNote(h, m);
         bindVoice(h, m);
         bindFile(h, m, context);
         bindCall(h, m, context);
+        bindGift(h, m, context, out);
+        bindSticker(h, m);
         boolean hasReactions = bindReactions(h, m, context, out, time);
 
-        if (hasReactions) {
+        if (gift || sticker) {
+            h.text.setVisibility(View.GONE); // the note is on the card, the sticker is its own view
+        } else if (hasReactions) {
             // The time sits at the end of the reactions row instead of after the text.
             h.text.setVisibility(m.hasText() ? View.VISIBLE : View.GONE);
             if (m.hasText()) h.text.setText(m.text);
@@ -333,7 +347,7 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
             h.text.setText(withMetaSpace(m.hasText() ? m.text : "", time, out && showTicks));
         }
         // Over a photo the time gets a dark pill, unless it moved down to the reactions row.
-        boolean overlayMeta = noteOnly || (imageOnly && !hasReactions);
+        boolean overlayMeta = bare || (imageOnly && !hasReactions);
         styleMeta(h, overlayMeta, metaColor);
 
         if (h.status != null && !showTicks) {
@@ -372,6 +386,8 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
         h.voiceRow.setVisibility(View.GONE);
         h.fileRow.setVisibility(View.GONE);
         h.callRow.setVisibility(View.GONE);
+        h.giftCard.setVisibility(View.GONE);
+        h.sticker.setVisibility(View.GONE);
         h.videoNote.setVisibility(View.GONE);
         VideoNotePlayer.detachIfAttached(h.videoNoteTexture);
         h.reactionsRow.setVisibility(View.GONE);
@@ -696,6 +712,50 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
         });
     }
 
+    /** A gift: its emoji on the gift's colours, the name, who it is for and the note. */
+    private void bindGift(Holder h, Message m, Context context, boolean out) {
+        if (!Message.GIFT.equals(m.kind)) {
+            h.giftCard.setVisibility(View.GONE);
+            return;
+        }
+        GiftCatalog.Gift gift = GiftCatalog.find(m.gift);
+        h.giftCard.setVisibility(View.VISIBLE);
+        h.giftCard.setBackground(GiftCatalog.background(context, gift, 18));
+        h.giftEmoji.setText(gift.emoji);
+        h.giftTitle.setText(gift.nameRes);
+        h.giftCaption.setText(out ? R.string.gift_you_sent : R.string.gift_for_you);
+        h.giftNote.setVisibility(m.hasText() ? View.VISIBLE : View.GONE);
+        h.giftNote.setText(m.text);
+        h.giftCard.setOnClickListener(v -> listener.onGiftClick(m));
+        h.giftCard.setOnLongClickListener(v -> {
+            listener.onMessageLongPress(m, h.bubble);
+            return true;
+        });
+    }
+
+    /** A sticker is the emoji drawn large; a tap makes it bounce. */
+    private void bindSticker(Holder h, Message m) {
+        if (!Message.STICKER.equals(m.kind)) {
+            h.sticker.setVisibility(View.GONE);
+            return;
+        }
+        h.sticker.setVisibility(View.VISIBLE);
+        h.sticker.setText(m.text);
+        h.sticker.setScaleX(1f);
+        h.sticker.setScaleY(1f);
+        h.sticker.setOnClickListener(v -> {
+            v.animate().cancel();
+            v.setScaleX(0.7f);
+            v.setScaleY(0.7f);
+            v.animate().scaleX(1f).scaleY(1f).setDuration(420)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(4f)).start();
+        });
+        h.sticker.setOnLongClickListener(v -> {
+            listener.onMessageLongPress(m, h.bubble);
+            return true;
+        });
+    }
+
     @Nullable
     private static String extensionOf(@Nullable String name) {
         if (name == null) return null;
@@ -773,6 +833,12 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
         final ImageView callDirection;
         final TextView callTitle;
         final TextView callDetail;
+        final View giftCard;
+        final TextView giftEmoji;
+        final TextView giftTitle;
+        final TextView giftCaption;
+        final TextView giftNote;
+        final TextView sticker;
 
         Holder(View v) {
             super(v);
@@ -810,6 +876,12 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Ho
             callDirection = v.findViewById(R.id.call_direction);
             callTitle = v.findViewById(R.id.call_title);
             callDetail = v.findViewById(R.id.call_detail);
+            giftCard = v.findViewById(R.id.gift_card);
+            giftEmoji = v.findViewById(R.id.gift_emoji);
+            giftTitle = v.findViewById(R.id.gift_title);
+            giftCaption = v.findViewById(R.id.gift_caption);
+            giftNote = v.findViewById(R.id.gift_note);
+            sticker = v.findViewById(R.id.sticker);
         }
     }
 }

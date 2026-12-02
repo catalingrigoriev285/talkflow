@@ -377,12 +377,60 @@
                 app:tint="@color/tf_on_primary" />
         </LinearLayout>
 
-        <androidx.emoji2.emojipicker.EmojiPickerView
-            android:id="@+id/emoji_panel"
+        <!-- In place of the keyboard: emoji for the text field, or stickers that are sent at a tap. -->
+        <LinearLayout
+            android:id="@+id/emoji_container"
             android:layout_width="match_parent"
             android:layout_height="280dp"
             android:background="@color/tf_background"
-            android:visibility="gone"
-            app:emojiGridColumns="9" />
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tab_emoji"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackground"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:text="@string/emoji"
+                    android:textColor="@color/tf_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tab_stickers"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackground"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:text="@string/stickers"
+                    android:textColor="@color/tf_text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <androidx.emoji2.emojipicker.EmojiPickerView
+                android:id="@+id/emoji_panel"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                app:emojiGridColumns="9" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/sticker_grid"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipToPadding="false"
+                android:paddingHorizontal="8dp"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

@@ -44,9 +44,10 @@ Classes are grouped into packages by feature. A member used from another package
 | --- | --- |
 | (root) | `TalkflowApp`, `MainActivity` (splash), `BaseActivity` |
 | `auth` | `LoginActivity`, `RegisterActivity`, `GoogleSignIn` |
-| `chat` | `ChatListActivity`, `ChatActivity`, `MessageAdapter`, `MessageActions`, `MessageSender`, `ForwardSheet`, `Drafts`, `ChatFlags`, `ChatStats`, `ImageViewerActivity` |
+| `chat` | `ChatListActivity`, `ChatActivity`, `MessageAdapter`, `MessageActions`, `MessageSender`, `ForwardSheet`, `StickerPanel`, `Drafts`, `ChatFlags`, `ChatStats`, `ImageViewerActivity` |
 | `media` | `MediaRepository`, `AvatarLoader`, `VoiceRecorder`, `VoicePlayer`, `VideoNoteRecorder`, `VideoNotePlayer` |
 | `call` | `CallActivity`, `CallsActivity`, `CallManager`, `CallSession`, `CallService`, `CallSignaling`, `FirestoreSignaling`, `CallActionReceiver` |
+| `gifts` | `GiftCatalog`, `Gifts`, `GiftSheet`, `GiftEffects`, `GiftsActivity` |
 | `nearby` | `NearbyActivity`, `NearbyLink`, `NearbySignaling`, `RadarView`, `ShakeDetector` |
 | `notifications` | `MessageNotifier`, `MessageCheckWorker`, `MessageSyncService`, `TalkflowMessagingService`, `BootReceiver` |
 | `profile` | `Profiles`, `Status`, `Presence`, `Phones`, `PhoneInput`, `ContactsActivity`, `ContactInfoActivity` |
@@ -74,8 +75,11 @@ Resources are not grouped: everything stays in the single `app/src/main/res` (pe
 users/{uid}                    name, username, bio, status {emoji, text, until}, photoVersion, online, lastSeen, createdAt,
                                privacy {email, phone: everybody|nobody, findByEmail, findByPhone, shareTyping},
                                email (lowercase) / phone — only while the owner shows them
+users/{uid}/gifts/{messageId}  gift (catalog id), fromId, fromName, note (≤ 200), createdAt, hidden
+                               (received gifts; the id is the gift message's id, see "Gifts and stickers")
 private/{uid}                  phone (owner-only copy), pinned {chatId: millis}, muted {chatId: true},
-                               archived {chatId: true}   (my chat list flags, see ChatFlags)
+                               archived {chatId: true}   (my chat list flags, see ChatFlags),
+                               coins {balance, day (yyyyMMdd)}   (pays for gifts)
 usernames/{lowercase}          uid    (unique username claim)
 lookups/{e:<email>|p:<digits>} uid    (exact-match search index, "find me by email/phone")
 avatars/{uid}                  data (JPEG bytes ≤ 200 KB), updatedAt
@@ -86,8 +90,8 @@ chats/{chatId}                 members [uid, uid], names {uid: name}, lastMessag
                                call {id, callerId, video, startedAt}   (ring marker, only while a call is on),
                                reaction {by, emoji, messageId, text, at}   (latest reaction, for notifications),
                                stories {uid: Timestamp}   (until when that member has a story, see "Stories")
-chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
-                               mediaId, mediaParts, width, height, durationMs, fileName, fileSize, mimeType,
+chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note|gift|sticker), text,
+                               gift (catalog id), mediaId, mediaParts, width, height, durationMs, fileName, fileSize, mimeType,
                                replyTo {id, senderId, text}, deleted, deletedFor [uid],
                                callId, video, callStatus (answered|missed|declined|busy),
                                reactions {uid: emoji}, forwarded, edited,
@@ -107,7 +111,7 @@ fcmTokens/{uid}                tokens [fcm token, ...]   (only used with the Clo
 Client code and `firestore.rules` depend on each other; change them together:
 - **Chat id = the two uids sorted and joined with `_`** (`BaseActivity.chatIdFor`/`membersFor`). Rules derive membership by splitting the id and require `members` to be in that sorted order.
 - **Privacy and search** (`Profiles`): `users` can only be read one doc at a time (`list` is denied), so nobody can dump or query profiles. Email and phone appear in `users/{uid}` only while shown (`Profiles.apply` adds/removes them; email is hidden by default). People are found by exact key only: `usernames/{lowercase}` or `lookups/e:<email>` / `lookups/p:<digits>` (`Profiles.find`). The rules allow an email lookup only for your own auth email; phone numbers aren't verified, so the first account to claim a number owns its lookup. A `username` on the profile must match a claim (`getAfter`, checked only when it changes); `Profiles.setUsername` claims, frees and updates in one batch. `Profiles.migrate` (from `ensureProfile`) moves pre-privacy accounts over once per device. Profile writes no longer carry the email.
-- Messages: text 0–4096 chars (must be non-empty for `type == text`; media types need `mediaId`, `call` entries need `callId`), `createdAt` must be `serverTimestamp()`. The only allowed updates are "delete for everyone" (sender sets `deleted: true` and blanks the content, reactions included), "edit" (the sender changes `text` of their own, not deleted, `type == text` message and sets `edited: true`), "delete for me" (a member adds their own uid to `deletedFor`) and "react" (a member sets or removes only their own `reactions.{uid}`, one emoji each). A new message may carry `forwarded: true`.
+- Messages: text 0–4096 chars (must be non-empty for `type == text`; media types need `mediaId`, `call` entries need `callId`, a `gift` needs its catalog id in `gift`, a `sticker` is 1–32 chars of text), `createdAt` must be `serverTimestamp()`. The only allowed updates are "delete for everyone" (sender sets `deleted: true` and blanks the content, reactions included), "edit" (the sender changes `text` of their own, not deleted, `type == text` message and sets `edited: true`), "delete for me" (a member adds their own uid to `deletedFor`) and "react" (a member sets or removes only their own `reactions.{uid}`, one emoji each). A new message may carry `forwarded: true`.
 - Media bytes live in `chats/{id}/media/{mediaId}` (Firestore docs are capped at 1 MiB; each doc holds ≤900 KB, images are re-encoded to ≤1280px JPEG, voice is AAC 24 kbps capped at 3 min). `MediaRepository.writeSplit` (used by `MessageSender` and `Stories.post`) splits bigger media (video circles, ≤3 MB) into `{id}`, `{id}_1`… with `parts`/`mediaParts`, and `MediaRepository.load` reassembles it (it takes a chat id or any `media` collection). Every profile write must include the email, including presence heartbeats and avatar `photoVersion` bumps.
 - Sending (`ChatActivity.sendMessage`) is one `WriteBatch`: create the message + merge the chat doc (preview fields, `unread.{otherUid}` incremented). The chat doc is created lazily on first message. The open chat resets the reader's own `unread` counter; "read by other" ticks come from the other member's counter being 0.
 
@@ -169,6 +173,18 @@ Long-press opens `MessageActions` (a dimmed dialog: quick-reaction bar above the
 - `StoryViewerActivity` (always dark; `VideoView` for videos): tap right/left, hold to pause, swipe down to close; goes on to the next person in the row. Replies and quick reactions (`MessageActions.QUICK`) are normal text messages sent with `MessageSender` that carry `story {ownerId, id, text}`; `MessageAdapter.bindReply` shows it in the reply quote and tapping it reopens the story (`ChatActivity.onStoryQuoteClick`). They don't call `ChatStats.noteSent` (the viewer has no chat snapshot). My own story shows the viewers (names from the cached chats query) and delete.
 - `StoryComposeActivity` (`showNewSheet`: Gallery / Camera / Video / Text) doesn't survive a process restart; it just closes.
 - There are no notifications for new stories.
+
+### Gifts and stickers
+
+Telegram-style gifts (`gifts/` package), paid with free coins because Spark has no payments and no server.
+
+- `GiftCatalog` is the fixed catalog in the app (id, emoji, price, category, name string, two gradient colours). A message only carries the id; `find` shows an unknown id as a plain 🎁. Art is the emoji on a `GradientDrawable`, and `GiftEffects.play` (dimmed dialog, pop-in, a `Canvas` burst of emoji) is the only animation: no Lottie, no asset files. Only emoji that Android 7 can draw are used, here and in `StickerPanel`.
+- **A gift is one batch** (`Gifts.send` → `MessageSender.send(..., Extra)`): the `type: "gift"` message (`gift` = id, `text` = optional note), the chat preview, `users/{receiver}/gifts/{messageId}` for the profile, and the price taken from my coins. The rules tie the profile entry to the message with `getAfter` (same id, my `senderId`, same `gift`, and the message must be new), so nobody can put a gift on a profile without sending it in their chat with that person.
+- **Coins** are `private/{uid}.coins {balance, day}`: 100 to start, +50 on each day the picker is opened, capped at 500. `Gifts.balance` already counts today's coins; `grantDaily` writes them as an absolute number (two phones give them once) and only from a server snapshot. Spending is `increment(-price)`. Nothing checks this on the server: `private/{uid}` is unvalidated, so a modified client can give itself coins.
+- `GiftSheet` (attach menu → Gift, and the Gift button on contact info; not in Saved Messages) shows the balance (a listener on `private/{me}` while open), the catalog by category in a 3-column grid, then a confirm step with the note.
+- In the chat a gift is a bubble-less gradient card and a sticker a 72sp emoji; both use the video circle's path in `MessageAdapter` (`bare`: no bubble, time in the dark pill). Tapping a gift plays the effect; one that arrives while the chat is open plays by itself (`ChatActivity.announceGifts`, only after the first server snapshot). A gift can't be forwarded, saved or deleted for everyone.
+- **Collection**: `GiftsActivity` (Settings → My gifts, or the Gifts card on contact info) lists `users/{uid}/gifts` with one `get()` per visit (a read per gift), sorted on the client. Others may only query `hidden == false` (the rules refuse anything else); the owner can hide, show or remove each gift. A visible gift shows the sender's name and note to any signed-in user who knows the uid.
+- **Stickers** (`StickerPanel`): the composer's emoji panel (`emoji_container`) has Emoji / Stickers tabs; a tap on a sticker sends `{type: "sticker", text: emoji}` through `ChatActivity.commit`, so replies, unread and the streak work as for text. Old app versions show a sticker as plain text and a gift as its note.
 
 ### Video circles
 

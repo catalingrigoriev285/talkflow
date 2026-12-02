@@ -236,6 +236,12 @@
                 android:text="@string/section_settings" />
 
             <TextView
+                android:id="@+id/row_gifts"
+                style="@style/Talkflow.SettingsRow"
+                android:drawableStart="@drawable/ic_gift"
+                android:text="@string/gifts_mine" />
+
+            <TextView
                 android:id="@+id/row_notifications"
                 style="@style/Talkflow.SettingsRow"
                 android:drawableStart="@drawable/ic_notifications"

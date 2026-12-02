@@ -57,8 +57,9 @@ import java.util.Map;
  * <pre>
  * users/{uid}                    name, username, bio, status {emoji, text, until}, photoVersion, online, lastSeen,
  *                                createdAt, privacy {...}; email / phone only while shown
+ * users/{uid}/gifts/{messageId}  gift, fromId, fromName, note, createdAt, hidden (received gifts)
  * private/{uid}                  phone, pinned {chatId: millis}, muted {chatId: true},
- *                                archived {chatId: true} (owner only)
+ *                                archived {chatId: true}, coins {balance, day} (owner only)
  * usernames/{lowercase}          uid
  * lookups/{e:email | p:digits}   uid
  * avatars/{uid}                  data (JPEG bytes), updatedAt
@@ -69,8 +70,8 @@ import java.util.Map;
  *                                call {id, callerId, video, startedAt} (while a call rings / runs)
  *                                reaction {by, emoji, messageId, text, at} (latest reaction)
  *                                stories {uid: until when that member has a story}
- * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note), text,
- *                                mediaId, mediaParts, width, height, durationMs, fileName, fileSize,
+ * chats/{chatId}/messages/{id}   senderId, createdAt, type (text|image|voice|file|call|video_note|gift|sticker),
+ *                                text, gift (catalog id), mediaId, mediaParts, width, height, durationMs, fileName, fileSize,
  *                                mimeType, replyTo {id, senderId, text}, deleted, deletedFor [uid],
  *                                callId, video, callStatus, reactions {uid: emoji}, forwarded, edited,
  *                                story {ownerId, id, text} (a reply or reaction to a story)

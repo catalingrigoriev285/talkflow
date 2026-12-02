@@ -113,6 +113,9 @@
             android:exported="false"
             android:parentActivityName=".chat.ChatListActivity" />
         <activity
+            android:name=".gifts.GiftsActivity"
+            android:exported="false" />
+        <activity
             android:name=".call.CallsActivity"
             android:exported="false"
             android:parentActivityName=".chat.ChatListActivity" />

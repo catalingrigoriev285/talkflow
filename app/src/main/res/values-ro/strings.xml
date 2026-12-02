@@ -468,4 +468,66 @@
     <string name="story_video_too_large">Videoclipul este prea mare pentru o poveste. Încearcă unul mai scurt.</string>
     <string name="story_post">Publică povestea</string>
     <string name="story_posted">Poveste publicată</string>
+
+    <!-- Gifts and stickers -->
+    <string name="attach_gift">Cadou</string>
+    <string name="action_gift">Cadou</string>
+    <string name="stickers">Stickere</string>
+    <string name="preview_gift">🎁 Cadou: %1$s</string>
+    <string name="gift_for_you">Un cadou pentru tine</string>
+    <string name="gift_you_sent">Ai trimis un cadou</string>
+    <string name="gift_send_to">Trimite un cadou pentru %1$s</string>
+    <string name="gift_sent_to">Trimis către %1$s</string>
+    <string name="gift_coins_hint">Primești %1$d de monede gratuite în fiecare zi.</string>
+    <plurals name="gift_coins">
+        <item quantity="one">%d monedă</item>
+        <item quantity="few">%d monede</item>
+        <item quantity="other">%d de monede</item>
+    </plurals>
+    <plurals name="gift_send_for">
+        <item quantity="one">Trimite pentru %d monedă</item>
+        <item quantity="few">Trimite pentru %d monede</item>
+        <item quantity="other">Trimite pentru %d de monede</item>
+    </plurals>
+    <string name="gift_note_hint">Adaugă un mesaj (opțional)</string>
+    <string name="gift_not_enough">Nu ai destule monede. Mâine primești altele.</string>
+    <string name="gift_choose_another">Alege alt cadou</string>
+    <string name="gift_play">Redă cadoul</string>
+    <string name="gift_from">De la %1$s</string>
+    <string name="gift_from_on">De la %1$s · %2$s</string>
+    <string name="gift_hide">Ascunde de pe profilul meu</string>
+    <string name="gift_show">Arată pe profilul meu</string>
+    <string name="gift_hidden">Ascuns</string>
+    <string name="gift_remove">Elimină cadoul</string>
+    <string name="gift_remove_confirm">Elimini acest cadou din colecția ta? Nu poate fi recuperat.</string>
+    <string name="gifts_mine">Cadourile mele</string>
+    <string name="gifts_of">Cadourile lui %1$s</string>
+    <string name="gifts_title_count">Cadouri · %1$d</string>
+    <string name="gifts_empty">Încă nu ai primit niciun cadou</string>
+    <string name="gifts_empty_other">Niciun cadou de arătat</string>
+    <string name="gift_category_flowers">Flori</string>
+    <string name="gift_category_sweets">Dulciuri</string>
+    <string name="gift_category_party">Sărbători</string>
+    <string name="gift_category_precious">Prețioase</string>
+    <string name="gift_unknown">Cadou</string>
+    <string name="gift_tulip">Lalea</string>
+    <string name="gift_sunflower">Floarea-soarelui</string>
+    <string name="gift_rose">Trandafir</string>
+    <string name="gift_blossom">Floare de cireș</string>
+    <string name="gift_bouquet">Buchet</string>
+    <string name="gift_lollipop">Acadea</string>
+    <string name="gift_chocolate">Ciocolată</string>
+    <string name="gift_donut">Gogoașă</string>
+    <string name="gift_cake">Tort</string>
+    <string name="gift_champagne">Șampanie</string>
+    <string name="gift_balloon">Balon</string>
+    <string name="gift_party">Confetti</string>
+    <string name="gift_present">Cadou</string>
+    <string name="gift_teddy">Ursuleț</string>
+    <string name="gift_trophy">Trofeu</string>
+    <string name="gift_star">Stea</string>
+    <string name="gift_rocket">Rachetă</string>
+    <string name="gift_ring">Inel</string>
+    <string name="gift_crown">Coroană</string>
+    <string name="gift_diamond">Diamant</string>
 </resources>

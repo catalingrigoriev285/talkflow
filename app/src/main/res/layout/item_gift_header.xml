@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A category title in the gift picker. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Talkflow.SectionHeader"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    tools:text="Flowers" />

@@ -5,13 +5,20 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
 import com.example.talkflow.call.CallActivity;
 import com.example.talkflow.chat.ChatActivity;
 import com.example.talkflow.chat.ChatStats;
+import com.example.talkflow.gifts.GiftCatalog;
+import com.example.talkflow.gifts.GiftEffects;
+import com.example.talkflow.gifts.GiftSheet;
+import com.example.talkflow.gifts.Gifts;
+import com.example.talkflow.gifts.GiftsActivity;
 import com.example.talkflow.media.AvatarLoader;
 
 import com.google.android.material.appbar.MaterialToolbar;
@@ -32,7 +39,7 @@ import java.text.DateFormat;
 import java.util.Date;
 import java.util.List;
 
-/** WhatsApp-style contact info: photo, name, last seen, mood, about, email, phone, stats and "Clear chat". */
+/** WhatsApp-style contact info: photo, name, last seen, mood, about, email, phone, gifts, stats and "Clear chat". */
 public class ContactInfoActivity extends BaseActivity {
 
     static final String EXTRA_CHAT_ID = "chat_id";
@@ -82,6 +89,8 @@ public class ContactInfoActivity extends BaseActivity {
         findViewById(R.id.action_message).setOnClickListener(v -> finish());
         findViewById(R.id.action_call).setOnClickListener(v -> CallActivity.startOutgoing(this, chatId, name, false));
         findViewById(R.id.action_video_call).setOnClickListener(v -> CallActivity.startOutgoing(this, chatId, name, true));
+        findViewById(R.id.action_gift).setOnClickListener(v -> sendGift(user));
+        findViewById(R.id.gifts_open).setOnClickListener(v -> startActivity(GiftsActivity.intent(this, otherUid, name)));
         findViewById(R.id.row_clear_chat).setOnClickListener(v -> ChatActivity.confirmClearChat(this, chatId));
     }
 
@@ -95,6 +104,7 @@ public class ContactInfoActivity extends BaseActivity {
                 });
         handler.post(statusRefresh);
         loadStats();
+        loadGifts();
     }
 
     @Override
@@ -187,6 +197,49 @@ public class ContactInfoActivity extends BaseActivity {
                     setStat(R.id.stat_emoji, top.isEmpty() ? null
                             : getString(R.string.stat_emoji, TextUtils.join("  ", top)));
                 });
+    }
+
+    private void sendGift(FirebaseUser me) {
+        GiftSheet.show(this, me.getUid(), name, (gift, note) -> {
+            DocumentReference chatRef = FirebaseFirestore.getInstance().collection(CHATS).document(chatId);
+            Gifts.send(this, chatRef, me.getUid(), myName(me), otherUid, gift, note)
+                    .addOnFailureListener(e ->
+                            Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+            GiftEffects.play(this, gift, getString(R.string.gift_sent_to, name));
+        });
+    }
+
+    /**
+     * The Gifts card: the newest few gifts this person shows, as a strip that opens the whole
+     * collection. One query per visit, a read per visible gift.
+     */
+    private void loadGifts() {
+        Gifts.query(otherUid, false).get().addOnSuccessListener(snapshot -> {
+            List<Gifts.Received> gifts = Gifts.list(snapshot);
+            findViewById(R.id.gifts_card).setVisibility(gifts.isEmpty() ? View.GONE : View.VISIBLE);
+            if (gifts.isEmpty()) return;
+            ((TextView) findViewById(R.id.gifts_title)).setText(getString(R.string.gifts_title_count, gifts.size()));
+            LinearLayout strip = findViewById(R.id.gifts_strip);
+            strip.removeAllViews();
+            // As many tiles as fit the width.
+            int tile = dp(this, 52);
+            int gap = dp(this, 8);
+            int room = getResources().getDisplayMetrics().widthPixels - dp(this, 32);
+            int fits = Math.max(1, (room + gap) / (tile + gap));
+            for (int i = 0; i < gifts.size() && i < fits; i++) {
+                GiftCatalog.Gift gift = gifts.get(i).gift;
+                TextView view = new TextView(this);
+                view.setText(gift.emoji);
+                view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 26);
+                view.setTextColor(0xFF000000);
+                view.setGravity(android.view.Gravity.CENTER);
+                view.setBackground(GiftCatalog.background(this, gift, 14));
+                view.setContentDescription(getString(gift.nameRes));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(tile, tile);
+                if (i > 0) params.setMarginStart(gap);
+                strip.addView(view, params);
+            }
+        });
     }
 
     private static Task<AggregateQuerySnapshot> count(Query query) {

@@ -469,4 +469,64 @@
     <string name="story_video_too_large">This video is too large for a story. Try a shorter one.</string>
     <string name="story_post">Post story</string>
     <string name="story_posted">Story posted</string>
+
+    <!-- Gifts and stickers -->
+    <string name="attach_gift">Gift</string>
+    <string name="action_gift">Gift</string>
+    <string name="stickers">Stickers</string>
+    <string name="preview_gift">🎁 Gift: %1$s</string>
+    <string name="gift_for_you">A gift for you</string>
+    <string name="gift_you_sent">You sent a gift</string>
+    <string name="gift_send_to">Send a gift to %1$s</string>
+    <string name="gift_sent_to">Sent to %1$s</string>
+    <string name="gift_coins_hint">You get %1$d free coins every day.</string>
+    <plurals name="gift_coins">
+        <item quantity="one">%d coin</item>
+        <item quantity="other">%d coins</item>
+    </plurals>
+    <plurals name="gift_send_for">
+        <item quantity="one">Send for %d coin</item>
+        <item quantity="other">Send for %d coins</item>
+    </plurals>
+    <string name="gift_note_hint">Add a note (optional)</string>
+    <string name="gift_not_enough">You don\'t have enough coins. More arrive tomorrow.</string>
+    <string name="gift_choose_another">Choose another gift</string>
+    <string name="gift_play">Play the gift</string>
+    <string name="gift_from">From %1$s</string>
+    <string name="gift_from_on">From %1$s · %2$s</string>
+    <string name="gift_hide">Hide from my profile</string>
+    <string name="gift_show">Show on my profile</string>
+    <string name="gift_hidden">Hidden</string>
+    <string name="gift_remove">Remove gift</string>
+    <string name="gift_remove_confirm">Remove this gift from your collection? It can\'t be brought back.</string>
+    <string name="gifts_mine">My gifts</string>
+    <string name="gifts_of">Gifts of %1$s</string>
+    <string name="gifts_title_count">Gifts · %1$d</string>
+    <string name="gifts_empty">You haven\'t received any gifts yet</string>
+    <string name="gifts_empty_other">No gifts to show</string>
+    <string name="gift_category_flowers">Flowers</string>
+    <string name="gift_category_sweets">Sweets</string>
+    <string name="gift_category_party">Celebrations</string>
+    <string name="gift_category_precious">Precious</string>
+    <string name="gift_unknown">Gift</string>
+    <string name="gift_tulip">Tulip</string>
+    <string name="gift_sunflower">Sunflower</string>
+    <string name="gift_rose">Rose</string>
+    <string name="gift_blossom">Cherry blossom</string>
+    <string name="gift_bouquet">Bouquet</string>
+    <string name="gift_lollipop">Lollipop</string>
+    <string name="gift_chocolate">Chocolate</string>
+    <string name="gift_donut">Donut</string>
+    <string name="gift_cake">Cake</string>
+    <string name="gift_champagne">Champagne</string>
+    <string name="gift_balloon">Balloon</string>
+    <string name="gift_party">Party popper</string>
+    <string name="gift_present">Present</string>
+    <string name="gift_teddy">Teddy bear</string>
+    <string name="gift_trophy">Trophy</string>
+    <string name="gift_star">Star</string>
+    <string name="gift_rocket">Rocket</string>
+    <string name="gift_ring">Ring</string>
+    <string name="gift_crown">Crown</string>
+    <string name="gift_diamond">Diamond</string>
 </resources>

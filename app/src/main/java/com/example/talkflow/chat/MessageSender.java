@@ -23,6 +23,11 @@ import java.util.Map;
  */
 public final class MessageSender {
 
+    /** More writes that must succeed or fail together with the message (a gift's profile entry). */
+    public interface Extra {
+        void add(WriteBatch batch, DocumentReference messageRef);
+    }
+
     private MessageSender() {
     }
 
@@ -36,6 +41,12 @@ public final class MessageSender {
     public static Task<Void> send(Context context, DocumentReference chatRef, String myUid, String otherUid,
                            Map<String, Object> fields, String preview, @Nullable byte[] media,
                            @Nullable Map<String, Object> replyTo, boolean countUnread) {
+        return send(context, chatRef, myUid, otherUid, fields, preview, media, replyTo, countUnread, null);
+    }
+
+    public static Task<Void> send(Context context, DocumentReference chatRef, String myUid, String otherUid,
+                           Map<String, Object> fields, String preview, @Nullable byte[] media,
+                           @Nullable Map<String, Object> replyTo, boolean countUnread, @Nullable Extra extra) {
         FirebaseFirestore db = chatRef.getFirestore();
         Map<String, Object> message = new HashMap<>(fields);
         message.put("senderId", myUid);
@@ -53,7 +64,9 @@ public final class MessageSender {
             MediaRepository.putInCache(context, mediaId,
                     type == null ? MediaRepository.KIND_FILE : type.toString(), media);
         }
-        batch.set(chatRef.collection(BaseActivity.MESSAGES).document(), message);
+        DocumentReference messageRef = chatRef.collection(BaseActivity.MESSAGES).document();
+        batch.set(messageRef, message);
+        if (extra != null) extra.add(batch, messageRef);
 
         boolean saved = myUid.equals(otherUid); // Saved Messages: nobody else to notify
         Map<String, Object> chat = new HashMap<>();

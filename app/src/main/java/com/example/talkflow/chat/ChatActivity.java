@@ -51,6 +51,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.talkflow.BaseActivity;
 import com.example.talkflow.R;
 import com.example.talkflow.call.CallActivity;
+import com.example.talkflow.gifts.GiftCatalog;
+import com.example.talkflow.gifts.GiftEffects;
+import com.example.talkflow.gifts.GiftSheet;
+import com.example.talkflow.gifts.Gifts;
 import com.example.talkflow.media.AvatarLoader;
 import com.example.talkflow.media.MediaRepository;
 import com.example.talkflow.stories.StoryViewerActivity;
@@ -157,6 +161,11 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     private ImageButton emojiButton;
     private View cameraButton;
     private EmojiPickerView emojiPanel;
+    /** The emoji panel with its Emoji / Stickers tabs; shown in place of the keyboard. */
+    private View emojiContainer;
+    /** Incoming gifts already on screen, so that only one that arrives now opens by itself. */
+    private final java.util.Set<String> knownGifts = new java.util.HashSet<>();
+    private boolean giftsPrimed;
     private TextView statusView;
     @Nullable
     private Message replyingTo;
@@ -297,6 +306,10 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         emojiButton = findViewById(R.id.emoji_button);
         cameraButton = findViewById(R.id.camera_button);
         emojiPanel = findViewById(R.id.emoji_panel);
+        emojiContainer = findViewById(R.id.emoji_container);
+        StickerPanel.attach(findViewById(R.id.sticker_grid), this::sendSticker);
+        findViewById(R.id.tab_emoji).setOnClickListener(v -> showStickerTab(false));
+        findViewById(R.id.tab_stickers).setOnClickListener(v -> showStickerTab(true));
         setupEnterKey();
         input.addTextChangedListener(new TextWatcher() {
             @Override
@@ -426,6 +439,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
                     messageDocs.addAll(snapshot.getDocuments());
                     messageDocs.sort((a, b) -> Long.compare(sentAt(a), sentAt(b)));
                     rebuildMessages();
+                    announceGifts(!snapshot.getMetadata().isFromCache());
                 });
 
         // The chat document carries unread counters (read ticks), delivered times (grey
@@ -646,6 +660,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             }
         }
         m.callStatus = doc.getString("callStatus");
+        m.gift = doc.getString("gift");
         m.video = Boolean.TRUE.equals(doc.getBoolean("video"));
         m.forwarded = Boolean.TRUE.equals(doc.getBoolean("forwarded"));
         m.edited = Boolean.TRUE.equals(doc.getBoolean("edited"));
@@ -1079,6 +1094,9 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
             case Message.VIDEO_NOTE:
                 label = getString(R.string.preview_video_note, MediaRepository.formatDuration(m.durationMs));
                 break;
+            case Message.GIFT:
+                label = Gifts.preview(this, GiftCatalog.find(m.gift));
+                break;
             default:
                 label = text;
         }
@@ -1102,6 +1120,12 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         view.findViewById(R.id.attach_document).setOnClickListener(v -> {
             sheet.dismiss();
             pickDocument.launch(new String[]{"*/*"});
+        });
+        View gift = view.findViewById(R.id.attach_gift);
+        gift.setVisibility(saved ? View.GONE : View.VISIBLE); // nobody to give to in Saved Messages
+        gift.setOnClickListener(v -> {
+            sheet.dismiss();
+            chooseGift();
         });
         sheet.setContentView(view);
         sheet.show();
@@ -1209,18 +1233,18 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         if (height > 0) {
             keyboardHeight = height;
             // The keyboard came back (e.g. the field was tapped): it replaces the emoji panel.
-            if (emojiPanel != null && emojiPanel.getVisibility() == View.VISIBLE) hideEmojiPanel(false);
+            if (emojiContainer != null && emojiContainer.getVisibility() == View.VISIBLE) hideEmojiPanel(false);
         }
     }
 
     private void toggleEmojiPanel() {
-        if (emojiPanel.getVisibility() == View.VISIBLE) {
+        if (emojiContainer.getVisibility() == View.VISIBLE) {
             hideEmojiPanel(true);
         } else {
-            ViewGroup.LayoutParams params = emojiPanel.getLayoutParams();
+            ViewGroup.LayoutParams params = emojiContainer.getLayoutParams();
             params.height = keyboardHeight > 0 ? keyboardHeight : dp(this, 280);
-            emojiPanel.setLayoutParams(params);
-            emojiPanel.setVisibility(View.VISIBLE);
+            emojiContainer.setLayoutParams(params);
+            emojiContainer.setVisibility(View.VISIBLE);
             WindowCompat.getInsetsController(getWindow(), input).hide(WindowInsetsCompat.Type.ime());
             emojiButton.setImageResource(R.drawable.ic_keyboard);
             emojiButton.setContentDescription(getString(R.string.keyboard));
@@ -1229,8 +1253,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
     }
 
     private void hideEmojiPanel(boolean showKeyboard) {
-        if (emojiPanel.getVisibility() != View.VISIBLE) return;
-        emojiPanel.setVisibility(View.GONE);
+        if (emojiContainer.getVisibility() != View.VISIBLE) return;
+        emojiContainer.setVisibility(View.GONE);
         emojiButton.setImageResource(R.drawable.ic_emoji);
         emojiButton.setContentDescription(getString(R.string.emoji));
         closeEmojiPanel.setEnabled(false);
@@ -1240,20 +1264,73 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         }
     }
 
+    private void showStickerTab(boolean stickers) {
+        emojiPanel.setVisibility(stickers ? View.GONE : View.VISIBLE);
+        findViewById(R.id.sticker_grid).setVisibility(stickers ? View.VISIBLE : View.GONE);
+        int on = ContextCompat.getColor(this, R.color.tf_primary);
+        int off = ContextCompat.getColor(this, R.color.tf_text_secondary);
+        ((TextView) findViewById(R.id.tab_emoji)).setTextColor(stickers ? off : on);
+        ((TextView) findViewById(R.id.tab_stickers)).setTextColor(stickers ? on : off);
+    }
+
+    // ---- Gifts and stickers ---------------------------------------------------------------
+
+    /** A sticker is sent at a tap; what is typed in the field stays there. */
+    private void sendSticker(String sticker) {
+        Map<String, Object> fields = new HashMap<>();
+        fields.put("type", Message.STICKER);
+        fields.put("text", sticker);
+        commit(fields, sticker, null);
+    }
+
+    private void chooseGift() {
+        GiftSheet.show(this, user.getUid(), otherName, (gift, note) -> {
+            if (editing != null) cancelEdit();
+            Gifts.send(this, chatRef, user.getUid(), myName(user), otherUid, gift, note)
+                    .addOnFailureListener(e ->
+                            Toast.makeText(this, authErrorMessage(this, e), Toast.LENGTH_LONG).show());
+            ChatStats.noteSent(chatRef, chatDoc, user.getUid(), otherUid);
+            lastTypingWrite = 0;
+            GiftEffects.play(this, gift, getString(R.string.gift_sent_to, otherName));
+        });
+    }
+
+    @Override
+    public void onGiftClick(Message m) {
+        GiftEffects.play(this, GiftCatalog.find(m.gift), m.hasText() ? m.text : null);
+    }
+
+    /**
+     * Opens a gift that has just arrived. Gifts that were already in the chat when it was
+     * opened are only remembered, and so is everything until the server has answered once
+     * (the cache alone may be missing old gifts, which would then look new).
+     */
+    private void announceGifts(boolean fromServer) {
+        Message arrived = null;
+        for (Message m : messages) {
+            if (m.type != Message.IN || m.deleted || m.id == null || !Message.GIFT.equals(m.kind)) continue;
+            if (knownGifts.add(m.id) && giftsPrimed) arrived = m;
+        }
+        if (fromServer) giftsPrimed = true;
+        if (arrived != null) onGiftClick(arrived);
+    }
+
     // ---- Message actions ------------------------------------------------------------------
 
     @Override
     public void onMessageLongPress(Message m, View anchor) {
         boolean call = Message.CALL.equals(m.kind);
+        // A gift belongs to this chat and this person: it can't be passed on.
+        boolean fixed = call || Message.GIFT.equals(m.kind);
         MessageActions.Options options = new MessageActions.Options();
         options.outgoing = m.type == Message.OUT;
         options.canReact = !m.deleted && m.id != null;
         options.canReply = !m.deleted && !call;
         options.canEdit = options.outgoing && !m.deleted && m.id != null
                 && Message.TEXT.equals(m.kind) && m.status != Message.PENDING;
-        options.canForward = !m.deleted && !call;
+        options.canForward = !m.deleted && !fixed;
         options.canCopy = !m.deleted && m.hasText();
-        options.canSave = !m.deleted && !saved && !call;
+        options.canSave = !m.deleted && !saved && !fixed;
         options.myReaction = m.reactions.get(user.getUid());
         anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         MessageActions.show(this, anchor, options, new MessageActions.Callback() {
@@ -1341,7 +1418,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
                 ? getString(R.string.notification_you) : otherName);
         ((TextView) findViewById(R.id.reply_bar_text)).setText(snippet(m));
         input.requestFocus();
-        if (emojiPanel.getVisibility() != View.VISIBLE) {
+        if (emojiContainer.getVisibility() != View.VISIBLE) {
             WindowCompat.getInsetsController(getWindow(), input).show(WindowInsetsCompat.Type.ime());
         }
     }
@@ -1364,7 +1441,7 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
         input.setText(m.text);
         input.setSelection(input.length());
         input.requestFocus();
-        if (emojiPanel.getVisibility() != View.VISIBLE) {
+        if (emojiContainer.getVisibility() != View.VISIBLE) {
             WindowCompat.getInsetsController(getWindow(), input).show(WindowInsetsCompat.Type.ime());
         }
     }
@@ -1384,7 +1461,8 @@ public class ChatActivity extends BaseActivity implements MessageAdapter.Listene
                 .setTitle(R.string.delete_message_title)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.delete_for_me, (d, w) -> deleteForMe(m));
-        if (mine && !m.deleted) {
+        // A gift stays given (it is on the other person's profile too), so it has no "for everyone".
+        if (mine && !m.deleted && !Message.GIFT.equals(m.kind)) {
             dialog.setNeutralButton(R.string.delete_for_everyone, (d, w) -> deleteForEveryone(m));
         }
         dialog.show();
